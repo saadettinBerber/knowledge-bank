@@ -1,0 +1,85 @@
+# knowledge-bank
+
+**Birbirine bağlı Markdown sayfalarını bir bilgi grafı olarak sorgulayan `kb` aracı.**
+
+Konudan bağımsızdır: kitap notları, bir projenin yazılım kaygıları ya da başka bir konu bir banka olabilir. Banka düz md dosyalarından oluşur; `kb` onu her dizinden adıyla sorgular.
+
+## Kurulum
+
+Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için ayrıca [notion-page](https://github.com/saadettinBerber/notion-styles-page) kurulu olmalı.
+
+1. Aracı kur:
+
+   ```bash
+   git clone https://github.com/saadettinBerber/knowledge-bank.git
+   cd knowledge-bank
+   cargo install --path crates/cli --locked
+   ```
+
+2. Bir md klasörünü banka olarak bağla. Bağlantının adı bankanın adı olur:
+
+   ```bash
+   mkdir -p ~/.local/share/knowledge-bank
+   ln -s /path/to/notes ~/.local/share/knowledge-bank/notes
+   ```
+
+   `XDG_DATA_HOME` tanımlıysa klasör `$XDG_DATA_HOME/knowledge-bank` olur.
+
+3. Dene: `kb notes top`
+
+4. İsteğe bağlı, ajanlar için skill. Komutları `knowledge-bank` klasöründe çalıştır:
+
+   ```bash
+   mkdir -p ~/.claude/skills ~/.agents/skills
+   ln -s "$PWD/skills/kb" ~/.claude/skills/kb   # Claude Code
+   ln -s "$PWD/skills/kb" ~/.agents/skills/kb   # Codex
+   ```
+
+## Banka biçimi
+
+- **Düğüm:** Frontmatter'ında `type` olan her md dosyası. Kimliği, bankaya göre yolunun `.md`'siz hâlidir: `clean-code/error-handling`.
+- **Ağaç:** Bir klasörün kendi düğümü `overview.md`'dir ve klasördeki öbür düğümlerin üst düğümü odur.
+- **İlişkiler:** `## İlişkiler` başlığı altında, her satırda bir tür:
+
+  ```md
+  ## İlişkiler
+
+  - **cites:** [Error handling](../clean-code/error-handling.md) — Pages 110 to 112.
+  ```
+
+- **Okunmayanlar:** Gizli klasörler (ör. `.drafts`) ve kökteki `html/`. `render` çıktısını `html/` klasörüne yazar.
+- **Kod bağlantısı:** `index.md` frontmatter'ında `x-repo` (kod deposunun kökü) ve `x-commit` (sayfaların doğrulandığı commit, tırnak içinde) varsa `stale` çalışır. Düğümler kodu `x-paths` listesiyle ve metindeki `` `XxxTest` `` adlarıyla gösterir.
+
+## Komutlar
+
+| Komut | Ne verir? |
+|---|---|
+| `kb <banka> top [sayı]` | En çok dayanılan düğümler (PageRank); varsayılan 5. |
+| `kb <banka> search "<metin>" [sayı]` | Başlığında, açıklamasında ya da sayfasında metin geçen düğümler; varsayılan 20. |
+| `kb <banka> list [sayı]` | Kimliğe göre sıralı düğümler; varsayılan 20. |
+| `kb <banka> show <kimlik>` | Bir düğümün türü, başlığı, açıklaması ve üst düğümü. |
+| `kb <banka> depends-on <kimlik>` | Düğümün dayandıkları. |
+| `kb <banka> dependents <kimlik>` | Düğüme dayananlar, yani değişince etkilenenler. |
+| `kb <banka> children <kimlik>` | Klasör ağacında düğümün altındakiler. |
+| `kb <banka> missing` | İlişkilerde adı geçen ama yazılmamış düğümler. |
+| `kb <banka> stale [sayı]` | `x-commit`'ten bu yana kodu değişen düğümler ve onlara dayananlar. |
+| `kb <banka> render` | Notion stilinde sayfaları ve internetsiz grafiği (`html/graph.html`) yeniden üretir. |
+
+- **JSON:** Her komuta `--json` eklenebilir. `kb tools`, komutları MCP araç tanımı biçiminde verir.
+- **Sınır:** Bir sayı sınırına takılan komut kalanı bildirir; hepsini görmek için daha büyük bir sayı verilir.
+
+## Yapı
+
+Heksagonal: çekirdek değişmez, geri kalan her şey onun çevresinde.
+
+- `crates/core`: Düğüm, ilişki, graf ve sorgular (PageRank dahil). Dış bağımlılığı yok.
+- `crates/markdown`: md klasörünü okuyup grafı kurar.
+- `crates/code`: Kod yollarını ve eskimeyi git ile denetler.
+- `crates/software-concerns`: HTML sayfalarını ve grafı üretir.
+- `crates/cli`: `kb` komutu.
+
+Testler: `cargo test`
+
+## Lisans
+
+MIT
