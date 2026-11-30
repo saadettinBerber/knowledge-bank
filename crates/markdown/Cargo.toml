@@ -1,0 +1,9 @@
+[package]
+name = "knowledge-markdown"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+knowledge-core = { path = "../core" }
+regex = "1"
+serde_yaml_ng = "0.10"

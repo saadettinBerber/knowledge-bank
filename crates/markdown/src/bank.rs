@@ -1,0 +1,199 @@
+use crate::{FrontMatterError, Mapping, relations, split_front_matter};
+use knowledge_core::{Graph, GraphError, Node, NodeId};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fmt, fs, io,
+    path::{Path, PathBuf},
+};
+
+const OUTPUT_FOLDER: &str = "html";
+const OVERVIEW: &str = "overview";
+
+/// One Markdown file of the bank; `file` is relative to the bank root.
+#[derive(Debug)]
+pub struct Page {
+    pub file: PathBuf,
+    pub front: Mapping,
+    pub body: String,
+}
+
+/// Every page keyed by id, the graph of the typed pages, and the link text of each relation target.
+#[derive(Debug)]
+pub struct Bank {
+    pub pages: BTreeMap<NodeId, Page>,
+    pub graph: Graph,
+    pub link_titles: BTreeMap<NodeId, String>,
+}
+
+#[derive(Debug)]
+pub enum ReadError {
+    Io {
+        path: PathBuf,
+        error: io::Error,
+    },
+    FrontMatter {
+        path: PathBuf,
+        error: FrontMatterError,
+    },
+    Graph(GraphError),
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { path, error } => write!(formatter, "{}: {error}", path.display()),
+            Self::FrontMatter { path, error } => write!(formatter, "{}: {error}", path.display()),
+            Self::Graph(error) => write!(formatter, "the bank is not a valid graph: {error}"),
+        }
+    }
+}
+
+impl Error for ReadError {}
+
+/// A page is a node when its front matter has a `type`; its parent is the `overview` above it.
+pub fn read(root: &Path) -> Result<Bank, ReadError> {
+    let mut pages = BTreeMap::new();
+    collect(root, Path::new(""), &mut pages)?;
+    let concepts: BTreeSet<&str> = pages
+        .iter()
+        .filter(|(_, page)| text(&page.front, "type").is_some())
+        .map(|(id, _)| id.as_str())
+        .collect();
+
+    let mut graph_relations = Vec::new();
+    let mut link_titles = BTreeMap::new();
+    for id in &concepts {
+        for parsed in relations(id, &pages[*id].body) {
+            link_titles
+                .entry(parsed.relation.to.clone())
+                .or_insert(parsed.link_text);
+            graph_relations.push(parsed.relation);
+        }
+    }
+    let nodes = concepts
+        .iter()
+        .map(|id| {
+            let front = &pages[*id].front;
+            Node {
+                id: (*id).into(),
+                kind: text(front, "type").unwrap_or_default().into(),
+                title: title(&pages, &link_titles, id),
+                description: text(front, "description").unwrap_or_default().into(),
+                parent: tree_parent(id, |parent| concepts.contains(parent)),
+            }
+        })
+        .collect();
+    let graph = Graph::new(nodes, graph_relations).map_err(ReadError::Graph)?;
+    Ok(Bank {
+        pages,
+        graph,
+        link_titles,
+    })
+}
+
+impl Bank {
+    /// The page's title, else the text a link to it was written with, else its file name.
+    pub fn title(&self, id: &str) -> String {
+        title(&self.pages, &self.link_titles, id)
+    }
+
+    /// The `overview` a page belongs to; asked for unwritten targets too, whose node has no parent field.
+    pub fn tree_parent(&self, id: &str) -> Option<NodeId> {
+        tree_parent(id, |parent| self.graph.node(parent).is_some())
+    }
+}
+
+/// Hidden entries, the generated output folder and symlinks inside the bank are skipped.
+fn collect(
+    root: &Path,
+    folder: &Path,
+    pages: &mut BTreeMap<NodeId, Page>,
+) -> Result<(), ReadError> {
+    let path = root.join(folder);
+    let io_error = |error| ReadError::Io {
+        path: path.clone(),
+        error,
+    };
+    for entry in fs::read_dir(&path).map_err(io_error)? {
+        let entry = entry.map_err(io_error)?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let kind = entry.file_type().map_err(io_error)?;
+        let relative = folder.join(&*name);
+        if name.starts_with('.') || (folder.as_os_str().is_empty() && name == OUTPUT_FOLDER) {
+            continue;
+        }
+        if kind.is_dir() {
+            collect(root, &relative, pages)?;
+        } else if kind.is_file()
+            && let Some(id) = relative.to_string_lossy().strip_suffix(".md")
+        {
+            pages.insert(id.into(), page(root, relative.clone())?);
+        }
+    }
+    Ok(())
+}
+
+fn page(root: &Path, file: PathBuf) -> Result<Page, ReadError> {
+    let path = root.join(&file);
+    let text = fs::read_to_string(&path).map_err(|error| ReadError::Io {
+        path: path.clone(),
+        error,
+    })?;
+    let (front, body) =
+        split_front_matter(&text).map_err(|error| ReadError::FrontMatter { path, error })?;
+    let body = body.into();
+    Ok(Page { file, front, body })
+}
+
+// shortcut: a non-text value (a number, a list) reads as absent, upgrade if a bank ever needs it
+fn text<'a>(front: &'a Mapping, key: &str) -> Option<&'a str> {
+    front.get(key).and_then(|value| value.as_str())
+}
+
+fn title(
+    pages: &BTreeMap<NodeId, Page>,
+    link_titles: &BTreeMap<NodeId, String>,
+    id: &str,
+) -> String {
+    pages
+        .get(id)
+        .and_then(|page| text(&page.front, "title"))
+        .or(link_titles.get(id).map(String::as_str))
+        .unwrap_or_else(|| id.rsplit('/').next().unwrap_or(id))
+        .into()
+}
+
+/// `a/b/leaf` belongs to `a/b/overview`, and `a/b/overview` to `a/overview`.
+fn tree_parent(id: &str, is_concept: impl Fn(&str) -> bool) -> Option<NodeId> {
+    let (folder, name) = id.rsplit_once('/').unwrap_or(("", id));
+    let base = if name == OVERVIEW {
+        folder.rsplit_once('/').map_or("", |(above, _)| above)
+    } else {
+        folder
+    };
+    let parent = if base.is_empty() {
+        OVERVIEW.to_string()
+    } else {
+        format!("{base}/{OVERVIEW}")
+    };
+    (parent != id && is_concept(&parent)).then_some(parent)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_belongs_to_the_overview_of_its_folder_and_an_overview_to_the_one_above() {
+        let concepts = BTreeSet::from(["overview", "a/overview", "a/leaf", "a/b/overview", "top"]);
+        let tree_parent = |id: &str| tree_parent(id, |parent| concepts.contains(parent));
+        assert_eq!(tree_parent("a/leaf").as_deref(), Some("a/overview"));
+        assert_eq!(tree_parent("a/b/overview").as_deref(), Some("a/overview"));
+        assert_eq!(tree_parent("a/overview").as_deref(), Some("overview"));
+        assert_eq!(tree_parent("top").as_deref(), Some("overview"));
+        assert_eq!(tree_parent("overview"), None);
+        assert_eq!(tree_parent("c/leaf"), None);
+    }
+}

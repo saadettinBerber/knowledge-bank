@@ -1,0 +1,3 @@
+# Günlük
+
+- Banka kuruldu.

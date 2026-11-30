@@ -1,0 +1,131 @@
+{
+ "edges": [
+  {
+   "kind": "relation",
+   "source": "weather/report/rounding",
+   "target": "weather/report/overview",
+   "type": "değiştirir"
+  },
+  {
+   "kind": "relation",
+   "source": "weather/report/rounding",
+   "target": "weather/collection/overview",
+   "type": "değiştirir"
+  },
+  {
+   "kind": "tree",
+   "source": "weather/report/overview",
+   "target": "weather/overview",
+   "type": ""
+  },
+  {
+   "kind": "tree",
+   "source": "weather/report/rounding",
+   "target": "weather/report/overview",
+   "type": ""
+  }
+ ],
+ "nodes": [
+  {
+   "decision": "",
+   "description": "",
+   "file": "",
+   "id": "weather/collection/overview",
+   "label": "Veri toplama",
+   "layer": "",
+   "owner": "",
+   "page": "",
+   "parent": "weather/overview",
+   "paths": [],
+   "place": 1,
+   "size": 110,
+   "state": "",
+   "status": "",
+   "subsystem": "weather",
+   "trust": "",
+   "type": "Missing",
+   "typeTr": "Henüz yazılmamış"
+  },
+  {
+   "decision": "",
+   "description": "Sensörleri okur ve günlük rapor üretir.",
+   "file": "weather/overview.md",
+   "id": "weather/overview",
+   "label": "Hava istasyonu",
+   "layer": "",
+   "owner": "",
+   "page": "weather/overview.html",
+   "parent": "",
+   "paths": [],
+   "place": 3,
+   "size": 26,
+   "state": "",
+   "status": "Taslak",
+   "subsystem": "weather",
+   "trust": "Onaysız",
+   "type": "Subsystem",
+   "typeTr": "Alt sistem"
+  },
+  {
+   "decision": "",
+   "description": "Günün ölçümlerini tek bir özette toplar.",
+   "file": "weather/report/overview.md",
+   "id": "weather/report/overview",
+   "label": "Günlük rapor",
+   "layer": "domain",
+   "owner": "example-core",
+   "page": "weather/report/overview.html",
+   "parent": "weather/overview",
+   "paths": [
+    "src/Report.java",
+    "src/gone"
+   ],
+   "place": 2,
+   "size": 110,
+   "state": "",
+   "status": "Kararlı",
+   "subsystem": "weather",
+   "trust": "İnsan onaylı",
+   "type": "Concern",
+   "typeTr": "Kaygı"
+  },
+  {
+   "decision": "D12",
+   "description": "Rapor ölçülen değeri olduğu gibi gösterir.",
+   "file": "weather/report/rounding.md",
+   "id": "weather/report/rounding",
+   "label": "Değerler yuvarlanmaz",
+   "layer": "domain",
+   "owner": "",
+   "page": "weather/report/rounding.html",
+   "parent": "weather/report/overview",
+   "paths": [],
+   "place": 4,
+   "size": 26,
+   "state": "açık",
+   "status": "Taslak",
+   "subsystem": "weather",
+   "trust": "Onaysız",
+   "type": "Decision",
+   "typeTr": "Karar"
+  }
+ ],
+ "positions": {
+  "weather/collection/overview": {
+   "x": 0,
+   "y": 0
+  },
+  "weather/overview": {
+   "x": 0,
+   "y": -170
+  },
+  "weather/report/overview": {
+   "x": 147,
+   "y": 85
+  },
+  "weather/report/rounding": {
+   "x": -147,
+   "y": 85
+  }
+ }
+}

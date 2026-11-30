@@ -1,0 +1,18 @@
+[package]
+name = "knowledge-cli"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+knowledge-code = { path = "../code" }
+knowledge-core = { path = "../core" }
+knowledge-markdown = { path = "../markdown" }
+knowledge-software-concerns = { path = "../software-concerns" }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "kb"
+path = "src/main.rs"
