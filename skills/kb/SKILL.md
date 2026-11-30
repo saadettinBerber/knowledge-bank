@@ -25,4 +25,4 @@ Run the commands exactly as written; only these exist.
 - **Whole page:** `show` gives the summary; read `~/.local/share/knowledge-bank/<bank>/<id>.md` for the full text.
 - **Schemas:** `kb tools <command>` prints one command's full input and output schema, like an MCP tool definition.
 - **Writing:** pages are plain md, edited directly. Never edit `html/`.
-- **A project's software concerns:** before building or updating such a bank, read `~/Desktop/7-dev-workflow/clean-software-concerns/rules.md` in full. It sets the tree, the node types, what to leave out and the independent audit; the headings come from the `catalog` bank.
+- **A project's software concerns:** before building or updating such a bank, read `rules.md` of the [clean-software-concerns](https://github.com/saadettinBerber/clean-software-concerns) repo in full; it sits next to the folder the `catalog` bank links to (`readlink -f ~/.local/share/knowledge-bank/catalog`). It sets the tree, the node types, what to leave out and the independent audit; the headings come from the `catalog` bank.
