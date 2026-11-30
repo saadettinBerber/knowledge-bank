@@ -149,7 +149,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "render",
-        description: "Regenerates the bank's html/ folder (Notion-style pages and an offline graph). Writes files; warnings about stale code paths go to stderr.",
+        description: "Regenerates the bank's html/ folder (Notion-style pages and an offline graph) in the view named by x-view in the bank's index.md: software-concerns (the default) or principles. Writes files; warnings about stale code paths go to stderr.",
         arguments: &[],
         output: Output::Summary,
     },

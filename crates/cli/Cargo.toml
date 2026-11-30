@@ -7,6 +7,7 @@ edition = "2024"
 knowledge-code = { path = "../code" }
 knowledge-core = { path = "../core" }
 knowledge-markdown = { path = "../markdown" }
+knowledge-principles = { path = "../principles" }
 knowledge-software-concerns = { path = "../software-concerns" }
 serde_json = "1"
 

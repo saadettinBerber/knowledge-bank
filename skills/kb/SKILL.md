@@ -18,7 +18,7 @@ Run the commands exactly as written; only these exist.
 | `kb <bank> children <id> --json` | The nodes under it in the folder tree; for a folder ask its `<folder>/overview`. |
 | `kb <bank> missing --json` | Relation targets nobody has written yet. |
 | `kb <bank> stale [count] --json` | Nodes citing code changed since the bank's `x-commit`, then the nodes depending on them. Run it before trusting a page about code. |
-| `kb <bank> render --json` | Regenerates the bank's `html/`; run it after editing pages. |
+| `kb <bank> render --json` | Regenerates the bank's `html/`; run it after editing pages. The look comes from `x-view` in the bank's `index.md`: `software-concerns` (the default) or `principles`. |
 
 - **Arguments:** `<bank>` is a folder name in `~/.local/share/knowledge-bank/` (`ls` it); `<id>` is a page path in the bank without `.md`, as the other commands print it, and a folder's own node is `<folder>/overview`; `[count]` may be left out.
 - **Output:** a list comes as `{"items": [...], "omitted": n}`. Empty `items` means nothing matched; `omitted` above 0 means give a larger count to see the rest. An error goes to stderr as `{"error": {"code", "message", "hint"}}` with exit 1 (failure) or 2 (wrong command).

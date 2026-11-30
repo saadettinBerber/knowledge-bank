@@ -48,6 +48,7 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
   ```
 
 - **Okunmayanlar:** Gizli klasörler (ör. `.drafts`) ve kökteki `html/`. `render` çıktısını `html/` klasörüne yazar.
+- **Görünüm:** `render` bankayı `index.md` frontmatter'ındaki `x-view` ile çizer: `software-concerns` (yazılmazsa bu) ya da `principles`. Bilinmeyen bir değer hatadır.
 - **Kod bağlantısı:** `index.md` frontmatter'ında `x-repo` (kod deposunun kökü) ve `x-commit` (sayfaların doğrulandığı commit, tırnak içinde) varsa `stale` çalışır. Düğümler kodu `x-paths` listesiyle ve metindeki `` `XxxTest` `` adlarıyla gösterir.
 
 ## Komutlar

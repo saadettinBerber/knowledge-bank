@@ -2,13 +2,13 @@ use knowledge_cli::{
     launch::{Action, Command, Launch, LaunchError, bank_dir, wants_json},
     query::{Answer, QueryError, answer, stale_answer},
     tools::{Tool, definitions},
+    view::{View, view_of},
 };
 use knowledge_code::{
     check::check,
     git::{GitError, changed_since, checked_commit, repository},
     stale::stale,
 };
-use knowledge_software_concerns::render::render;
 use serde_json::json;
 use std::{
     env,
@@ -21,6 +21,7 @@ const FAILURE_EXIT: u8 = 1;
 const USAGE_EXIT: u8 = 2;
 const USAGE_HINT: &str = "kb tools lists every command and its inputs";
 const NOT_FOUND_HINT: &str = "find ids with kb <bank> list or kb <bank> search \"<text>\"; a folder's own node is <folder>/overview";
+const VIEW_HINT: &str = "set x-view in the bank's index.md to software-concerns or principles, or leave it out for software-concerns";
 
 /// Why a run failed: `code` and `message` for `--json`, `detail` for people.
 struct Failure {
@@ -124,8 +125,15 @@ fn run(arguments: Vec<OsString>) -> Result<String, Failure> {
             check(&bank)
                 .iter()
                 .for_each(|warning| eprintln!("{warning}"));
-            let summary =
-                render(&bank, &dir).map_err(|error| Failure::new("render_failed", error))?;
+            let view = view_of(&bank).map_err(|error| Failure {
+                hint: Some(VIEW_HINT),
+                ..Failure::new("unknown_view", error)
+            })?;
+            let summary = match view {
+                View::SoftwareConcerns => knowledge_software_concerns::render::render(&bank, &dir),
+                View::Principles => knowledge_principles::render::render(&bank, &dir),
+            }
+            .map_err(|error| Failure::new("render_failed", error))?;
             Ok(if launch.json {
                 format!("{}\n", json!({ "summary": summary }))
             } else {

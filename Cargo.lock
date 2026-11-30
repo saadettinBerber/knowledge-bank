@@ -85,6 +85,7 @@ dependencies = [
  "knowledge-code",
  "knowledge-core",
  "knowledge-markdown",
+ "knowledge-principles",
  "knowledge-software-concerns",
  "serde_json",
  "tempfile",
