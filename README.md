@@ -75,7 +75,8 @@ Heksagonal: çekirdek değişmez, geri kalan her şey onun çevresinde.
 - `crates/core`: Düğüm, ilişki, graf ve sorgular (PageRank dahil). Dış bağımlılığı yok.
 - `crates/markdown`: md klasörünü okuyup grafı kurar.
 - `crates/code`: Kod yollarını ve eskimeyi git ile denetler.
-- `crates/software-concerns`: HTML sayfalarını ve grafı üretir.
+- `crates/render`: Konudan bağımsız sayfa ve graf üretimi: sıralama, yerleşim, HTML ve notion-page akışı.
+- `crates/software-concerns`: Yazılım kaygıları bankasının sayfaları ve grafı.
 - `crates/cli`: `kb` komutu.
 
 Testler: `cargo test`

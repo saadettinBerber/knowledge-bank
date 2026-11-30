@@ -1,5 +1,6 @@
 use knowledge_markdown::{Bank, read};
-use knowledge_software_concerns::{notion::notion_markdown, rank::Ranking};
+use knowledge_render::rank::Ranking;
+use knowledge_software_concerns::notion::notion_markdown;
 use std::path::Path;
 
 fn fixture() -> Bank {

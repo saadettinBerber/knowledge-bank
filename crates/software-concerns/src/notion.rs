@@ -1,15 +1,12 @@
-use crate::{
-    graph::python_str,
-    labels::{status_tr, trust_tr, type_tr},
+use crate::labels::type_tr;
+use knowledge_markdown::{Bank, Mapping, trust};
+use knowledge_render::{
+    front::{python_str, status_text, text, truthy},
+    labels::trust_tr,
+    notion::{html_links, relative_link, with_incoming},
     rank::Ranking,
 };
-use knowledge_markdown::{Bank, Mapping, trust};
-use regex::Regex;
 use serde_yaml_ng::Value;
-use std::sync::LazyLock;
-
-static MD_TARGET: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\]\(([^)#\s:]+)\.md(#[^)]*)?\)").expect("valid pattern"));
 
 /// The page as notion-page input: Turkish meta, a callout of facts for typed pages,
 /// the relations pointing at it, and links rewritten from `.md` to `.html`.
@@ -107,31 +104,7 @@ pub fn notion_markdown(bank: &Bank, ranking: &Ranking, id: &str) -> Option<Strin
         ]);
     }
 
-    let incoming: Vec<String> = bank
-        .graph
-        .incoming(id)
-        .map(|relation| {
-            let link = relative_link(id, &format!("{}.html", relation.from));
-            let reason = if relation.reason.is_empty() {
-                String::new()
-            } else {
-                format!(" — {}", relation.reason)
-            };
-            format!(
-                "- **{}:** [{}]({link}){reason}",
-                relation.kind,
-                bank.title(&relation.from)
-            )
-        })
-        .collect();
-    if !incoming.is_empty() {
-        body = format!(
-            "{}\n\n## Gelen ilişkiler\n\n{}\n",
-            body.trim_end(),
-            incoming.join("\n")
-        );
-    }
-    let body = MD_TARGET.replace_all(&body, "](${1}.html${2})");
+    let body = html_links(&with_incoming(bank, id, body));
     let meta = serde_yaml_ng::to_string(&meta).unwrap_or_default();
     Some(format!("---\n{meta}---\n\n{}{body}", header.join("\n")))
 }
@@ -145,69 +118,5 @@ fn icon(kind: &str) -> &'static str {
         "index" => "🗺️",
         "log" => "🕓",
         _ => "📄",
-    }
-}
-
-fn status_text(front: &Mapping) -> String {
-    match front.get("status") {
-        None => status_tr("stable").unwrap_or_default().into(),
-        Some(value) => value
-            .as_str()
-            .and_then(status_tr)
-            .map_or_else(|| python_str(value), Into::into),
-    }
-}
-
-fn text<'a>(front: &'a Mapping, key: &str) -> Option<&'a str> {
-    front
-        .get(key)
-        .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
-}
-
-/// Python truthiness of a front matter value.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Sequence(items) => !items.is_empty(),
-        Value::Mapping(entries) => !entries.is_empty(),
-        Value::Tagged(_) => true,
-    }
-}
-
-/// `os.path.relpath(target, dirname(from_id))` for ids and paths inside the bank.
-fn relative_link(from_id: &str, target: &str) -> String {
-    let start: Vec<&str> = from_id
-        .split('/')
-        .collect::<Vec<_>>()
-        .split_last()
-        .map_or(Vec::new(), |(_, dir)| dir.to_vec());
-    let target: Vec<&str> = target.split('/').collect();
-    let common = start
-        .iter()
-        .zip(&target)
-        .take_while(|(a, b)| a == b)
-        .count();
-    let mut parts = vec![".."; start.len() - common];
-    parts.extend(&target[common..]);
-    parts.join("/")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn links_are_relative_to_the_folder_of_the_page() {
-        assert_eq!(relative_link("a/b/leaf", "graph.html"), "../../graph.html");
-        assert_eq!(
-            relative_link("a/b/leaf", "a/b/overview.html"),
-            "overview.html"
-        );
-        assert_eq!(relative_link("a/b/leaf", "a/c/x.html"), "../c/x.html");
-        assert_eq!(relative_link("index", "a/x.html"), "a/x.html");
     }
 }

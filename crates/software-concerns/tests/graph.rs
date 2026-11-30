@@ -1,8 +1,6 @@
 use knowledge_markdown::read;
-use knowledge_software_concerns::{
-    graph::{graph_data, graph_page},
-    rank::Ranking,
-};
+use knowledge_render::rank::Ranking;
+use knowledge_software_concerns::graph::{graph_data, graph_page};
 use serde_json::Value;
 use std::path::Path;
 
