@@ -113,6 +113,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "knowledge-principles"
+version = "0.1.0"
+dependencies = [
+ "knowledge-markdown",
+ "knowledge-render",
+ "serde_json",
+ "serde_yaml_ng",
+ "tempfile",
+]
+
+[[package]]
 name = "knowledge-render"
 version = "0.1.0"
 dependencies = [

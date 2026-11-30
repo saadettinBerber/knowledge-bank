@@ -77,6 +77,7 @@ Heksagonal: çekirdek değişmez, geri kalan her şey onun çevresinde.
 - `crates/code`: Kod yollarını ve eskimeyi git ile denetler.
 - `crates/render`: Konudan bağımsız sayfa ve graf üretimi: sıralama, yerleşim, HTML ve notion-page akışı.
 - `crates/software-concerns`: Yazılım kaygıları bankasının sayfaları ve grafı.
+- `crates/principles`: İlke bankasının sayfaları ve mavi tonlarındaki grafı.
 - `crates/cli`: `kb` komutu.
 
 Testler: `cargo test`

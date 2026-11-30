@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#f4f7fb;--panel:#fff;--text:#14263a;--muted:#5a6b7f;--line:#d2dce8;--soft:#e7eff8;--accent:#185FA5;--halo:#f4f7fb;
+  --cc-0:#0C447C;--cc-1:#185FA5;--cc-2:#378ADD;--cc-3:#85B7EB;--other-0:#444441;--other-1:#5F5E5A;--other-2:#888780;--other-3:#B4B2A9;
+  --rel-0:#0C447C;--rel-1:#1A9AA8;--rel-other:#888780;--tree:#9fb3c8}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1824;--panel:#152230;--text:#e4ecf5;--muted:#9db0c4;--line:#2a3b4e;--soft:#1d2d3e;--accent:#85B7EB;--halo:#0e1824;
+  --cc-0:#B5D4F4;--cc-1:#85B7EB;--cc-2:#4A95E0;--cc-3:#2A6CB0;--other-0:#D3D1C7;--other-1:#B4B2A9;--other-2:#888780;--other-3:#5F5E5A;
+  --rel-0:#85B7EB;--rel-1:#5DCAD6;--rel-other:#a8a69e;--tree:#4d6378}}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);border-top:3px solid var(--accent)}
+header h1{font-size:16px;margin:0 6px 0 0;padding:0 4px;border-radius:4px;cursor:text;outline:1px dashed transparent;color:var(--accent)}header h1:hover,header h1:focus{outline-color:var(--line)}
+button:disabled{opacity:.45;cursor:default}
+button,input[type=search],summary{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+button,summary{cursor:pointer}input[type=search]{min-width:170px}
+details.filters{position:relative}details.filters summary{list-style:none}
+.box{position:absolute;z-index:5;top:38px;left:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;width:min(600px,92vw);display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.box fieldset{border:0;margin:0;padding:0}.box legend{font-weight:600;font-size:12px;color:var(--muted);margin-bottom:2px}
+.box label{display:block;font-size:13px;white-space:nowrap}.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 2px;vertical-align:-1px}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden;touch-action:none}
+#svg{width:100%;height:100%;display:block;cursor:grab;user-select:none}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.zoom button{min-width:34px;height:34px;padding:0 10px}.zoom .icon{width:34px;padding:0;font-size:17px}
+.search-wrap{position:relative}
+#results{position:absolute;z-index:6;top:38px;left:0;width:min(440px,92vw);max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+#results .hit{padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer}#results .hit:hover{background:var(--soft)}
+#results .where{font-size:12px;color:var(--muted)}#results .none{padding:8px 12px;color:var(--muted)}
+mark{background:#FAC775;color:#412402;border-radius:2px;padding:0 1px}
+.node.nomatch{opacity:.08;pointer-events:none}
+#resizer{width:7px;flex:none;cursor:col-resize;background:var(--line)}#resizer:hover{background:var(--accent)}
+aside{width:var(--panel-w,440px);min-width:260px;max-width:85vw;flex:none;overflow:auto;background:var(--panel)}
+#panel-body{padding:16px 22px 40px}
+.panel-bar{position:sticky;top:0;z-index:2;display:flex;gap:4px;align-items:center;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.panel-bar .title{flex:1;font-size:12px;color:var(--muted)}.panel-bar button{padding:2px 8px;font-size:13px}.panel-bar button.on{background:var(--soft);border-color:var(--accent)}
+body.panel-left #resizer{order:-1}body.panel-left aside{order:-2}
+body.panel-closed aside,body.panel-closed #resizer,body.panel-center #resizer{display:none}
+body.panel-center aside{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(960px,94vw);max-width:none;height:min(88vh,1000px);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#backdrop{display:none;position:fixed;inset:0;z-index:29;background:rgba(8,16,28,.6);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+body.panel-center #backdrop{display:block}
+#open-panel{position:absolute;top:12px;right:12px;display:none}body.panel-closed #open-panel{display:block}
+aside h2{font-size:20px;margin:0 0 4px;color:var(--accent)}aside h3,details.section>summary{font-size:15px;font-weight:600;margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+details.section>summary{cursor:pointer;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 4px}details.section>summary:hover{color:var(--accent)}
+.file{font:12px ui-monospace,SFMono-Regular,monospace;color:var(--muted);word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}.chip{font-size:12px;padding:1px 9px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.book{margin:0 0 10px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--soft);border-radius:0 6px 6px 0;font-size:13px}
+.rel{margin:0 0 8px;padding:8px 10px;border-left:3px solid var(--line);background:var(--soft);border-radius:0 6px 6px 0}.rel .why{color:var(--muted);font-size:13px;margin-top:2px}
+.content{overflow-wrap:anywhere}.content h2{font-size:16px;margin:20px 0 6px}
+.content table{border-collapse:collapse;font-size:13px;margin:8px 0;display:block;overflow-x:auto}.content th,.content td{border:1px solid var(--line);padding:4px 7px;vertical-align:top;text-align:left}
+code{background:var(--soft);padding:0 4px;border-radius:3px;font:12.5px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
+.content table code{white-space:nowrap;overflow-wrap:normal}
+a{color:var(--accent);cursor:pointer}
+.node{cursor:pointer}.node text{font-size:13px;fill:var(--text);paint-order:stroke;stroke:var(--halo);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.node .shape{stroke:var(--halo);stroke-width:1.5}.node.sel .shape{stroke:var(--accent);stroke-width:4}
+.dim{opacity:.13}.hidden{display:none}
+.edge-label{font-size:11px;fill:var(--text);paint-order:stroke;stroke:var(--halo);stroke-width:3px;display:none}.edge.focus .edge-label{display:block}
+@media (max-width:760px){main{flex-direction:column}#stage{height:62vh;flex:none}#resizer{display:none}aside{width:auto;max-width:none}}
+</style></head>
+<body>
+<header>
+  <h1 id="title" contenteditable="true" spellcheck="false" title="Değiştirmek için tıkla; Enter kaydeder, Esc vazgeçer">__TITLE__</h1>
+  <div class="search-wrap"><input type="search" id="search" placeholder="Ad ya da içerik ara" autocomplete="off"><div id="results" class="hidden"></div></div>
+  <details class="filters"><summary>Filtreler</summary><div class="box" id="filters"></div></details>
+  <label><input type="checkbox" id="tree" checked> Ağaç kenarları</label>
+  <label><input type="checkbox" id="only"> Yalnız seçilenin komşuları</label>
+  <button id="reset">Yerleşimi sıfırla</button>
+  <button id="help">Nasıl okunur?</button>
+  <a href="index.html">Dizin</a>
+</header>
+<main>
+  <div id="stage">
+    <svg id="svg"><defs id="defs"></defs><g id="world"><g id="edges"></g><g id="nodes"></g></g></svg>
+    <button id="open-panel">Paneli aç</button>
+    <div class="zoom">
+      <button id="main-node" title="PageRank'i en yüksek düğümü seçer ve ortaya alır">Ana düğüm</button>
+      <button id="zfit" title="Görünen bütün düğümleri ekrana sığdırır">Tümünü göster</button>
+      <button id="zin" class="icon" aria-label="Yakınlaştır">+</button><button id="zout" class="icon" aria-label="Uzaklaştır">−</button>
+    </div>
+  </div>
+  <div id="resizer" title="Paneli genişletmek ya da daraltmak için sürükle"></div>
+  <aside id="panel">
+    <div class="panel-bar"><button id="back" title="Bir önceki seçilen düğüme döner (tarayıcının geri tuşu da olur)" disabled>← Geri</button><span class="title">Ayrıntı paneli</span>
+      <button data-dock="left" title="Paneli sola al">◧ Sol</button>
+      <button data-dock="center" title="Paneli ortada büyüt">▣ Orta</button>
+      <button data-dock="right" title="Paneli sağa al">◨ Sağ</button>
+      <button id="close-panel" title="Paneli kapat" aria-label="Paneli kapat">✕</button>
+    </div>
+    <div id="panel-body"></div>
+  </aside>
+  <div id="backdrop"></div>
+</main>
+<template id="help-text">
+  <h2>Bu graf nasıl okunur?</h2>
+  <p><strong>Her düğüm bir md dosyasıdır.</strong> Graf, klasördeki md dosyalarından üretilir; düğüm ile dosya aynı şeydir. Bir düğüme tıklayınca o dosyanın içeriği bu panelde açılır ve dosyanın yolu başlığın altında yazar.</p>
+  <h3>Düğüm türleri (şekil)</h3>
+  <ul>
+    <li><strong>⬡ Felsefe:</strong> Bankanın kökü. Bütün tutum ve ilkeler bu fikre bağlanır.</li>
+    <li><strong>▢ Tutum:</strong> Felsefeyi uygulamanın bir yolu. Plan yaparken sorulacak soruları ve çiğnendiğini gösteren işaretleri taşır.</li>
+    <li><strong>◇ Kural seti:</strong> Birlikte ve sırayla uygulanan kurallar.</li>
+    <li><strong>◯ Diğer:</strong> Konu notları ve ilke kartları.</li>
+  </ul>
+  <h3>Oklar (ilişkiler)</h3>
+  <p><strong>Ok her zaman daha temel olana ya da amaca gider.</strong> Her okun bir türü ve bir gerekçe cümlesi vardır; ikisi de seçilen düğümün panelinde yazar.</p>
+  <ul>
+    <li><strong>dayanır:</strong> Kaynak, hedef olmadan uygulanamaz. Hedef değişirse kaynağa da bakılır.<span class="example" data-type="dayanır"></span></li>
+    <li><strong>hizmet eder:</strong> Kaynak, hedefin amacına hizmet eder. Hedef, kaynağın neden var olduğunu söyler.<span class="example" data-type="hizmet eder"></span></li>
+  </ul>
+  <p>Kesikli çizgiler ilişki değildir; düğümü ağaçtaki üst düğümüne bağlar.</p>
+  <h3>Boyut ve renk</h3>
+  <p><strong>Boyut PageRank'e göredir.</strong> Bir düğüme doğrudan ya da dolaylı olarak ne kadar çok düğüm dayanıyor ya da hizmet ediyorsa o kadar büyür. Ağaç çizgileri puana katılmaz. Felsefe bankanın kökü olduğu için her zaman en büyük çizilir.</p>
+  <p><strong>Renk kaynağı gösterir.</strong> Clean Code'a dayanan düğümler mavi tonlarındadır; ton düğüm türüne göre değişir, en belirgini Felsefe'dir. Kaynak düğümün <code>tags</code> listesinden okunur ve Filtreler menüsünde renkleriyle listelenir.</p>
+  <h3>Kullanım</h3>
+  <ul>
+    <li>Düğüme bir kez tıkla: panelde açılır, graf yerinde kalır. İki kez tıkla: düğüm ortaya gelir ve yakınlaşır.</li>
+    <li>← Geri: bir önceki seçilen düğüme döner. Tarayıcının geri tuşu da aynı işi yapar.</li>
+    <li>Düğümü sürükle: yalnız o hareket eder ve bıraktığın yerde kalır.</li>
+    <li>Boş alanı sürükle: grafı kaydırır. Tekerlek ya da sağ alttaki düğmeler: yakınlaştırır.</li>
+    <li>Panel: üst çubuktaki Sol, Orta ve Sağ düğmeleriyle yerini seç; ✕ ile kapat. Kenardaki çizgiyi sürükleyerek genişlet ya da daralt. Ortada açılınca arka plan kararır; Esc ya da karanlık alana tıklamak kapatır. Kapalıyken bir düğüme tıklamak paneli son yerinde açar.</li>
+    <li>Filtreler: türe, kaynağa ve ilişki türüne göre gizle.</li>
+    <li>Arama: düğüm adında, açıklamada ve md içeriğinde arar. Eşleşmeyen düğümler soluklaşır ve tıklanamaz. Sonuç listesinde eşleşmenin geçtiği cümle görünür; seçilen düğümün içeriğinde aranan kelime işaretlenir. Esc aramayı temizler.</li>
+    <li>Başlık: sol üstteki başlığa tıklayıp değiştir. Yeni başlık yalnız bu tarayıcıda saklanır; silersen <code>index.md</code>'deki başlık geri gelir.</li>
+    <li>Tümünü göster: görünen bütün düğümleri ekrana sığdırır. Ana düğüm: PageRank'i en yüksek düğümü seçer ve ortaya alır.</li>
+  </ul>
+</template>
+<script>
+const DATA = __DATA__;
+const NS = "http://www.w3.org/2000/svg";
+// A book's nodes share one hue; the tone (0 darkest) follows the node type.
+const BOOKS = {"clean-code": {label: "Clean Code", tones: "cc"}, "": {label: "Kaynaksız", tones: "other"}};
+const TONE = {"Felsefe": 0, "Tutum": 1, "Kural seti": 2};
+const RELATIONS = {"dayanır": "var(--rel-0)", "hizmet eder": "var(--rel-1)"};
+const SENTENCE = {
+  "dayanır": (a, b) => `${a}, ${b} düğümüne dayanır.`,
+  "hizmet eder": (a, b) => `${a}, ${b} düğümüne hizmet eder.`};
+const KEY = "principles-positions:" + location.pathname, WIDTH_KEY = "principles-panel-width";
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }};
+const $ = s => document.querySelector(s);
+const nodes = new Map(DATA.nodes.map(n => [n.id, n]));
+const relations = DATA.edges.filter(e => e.kind === "relation");
+// a relation type this page does not know is still drawn, in a neutral colour with a plain sentence
+relations.forEach(e => {
+  if (!RELATIONS[e.type]) RELATIONS[e.type] = "var(--rel-other)";
+  if (!SENTENCE[e.type]) SENTENCE[e.type] = (a, b) => `${a} → ${b} (${esc(e.type)}).`;
+});
+DATA.nodes.forEach(n => n.book = n.tags.find(t => BOOKS[t]) || "");
+// the root has no relation of its own pointing at it, so its rank would draw it small
+const LARGEST = Math.max(...DATA.nodes.map(n => n.size));
+DATA.nodes.filter(n => n.type === "Felsefe").forEach(n => n.size = LARGEST);
+const pos = {}, saved = store.get(KEY) || {};
+DATA.nodes.forEach(n => pos[n.id] = {...(saved[n.id] || DATA.positions[n.id])});
+const view = {x: 0, y: 0, k: 1};
+const FOCUS_ZOOM = 1.6;  // a selected node is shown at least this close; a closer view is kept
+let selected = null;
+let visit = history.state?.visit ?? 0;  // how many selections lie behind this one in the history
+function hashNode() { return decodeURIComponent(location.hash.replace(/^#n=/, "")); }
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]); }
+function lower(s) { return s.toLocaleLowerCase("tr"); }
+function plain(html) { const d = document.createElement("div"); d.innerHTML = html; return d.textContent.replace(/\s+/g, " ").trim(); }
+function tone(n) { return `var(--${BOOKS[n.book].tones}-${TONE[n.type] ?? 3})`; }
+DATA.nodes.forEach(n => n.fields = [["ad", n.label], ["açıklama", n.description], ["içerik", plain(n.html)], ["dosya", n.file]]);
+function matchOf(n, q) {
+  for (const [where, text] of n.fields) { const i = lower(text).indexOf(q); if (i >= 0) return {where, text, i}; }
+  return null;
+}
+function query() { return lower($("#search").value.trim()); }
+
+Object.entries(RELATIONS).forEach(([type, color], i) => {
+  const m = el("marker", {id: "arrow" + i, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse"}, $("#defs"));
+  el("path", {d: "M0 0L10 5L0 10z", style: `fill:${color}`}, m);
+  RELATIONS[type] = {color, marker: "arrow" + i};
+});
+
+const nodeEls = new Map(), edgeEls = [], touching = new Map(DATA.nodes.map(n => [n.id, []]));
+for (const e of DATA.edges) {
+  const g = el("g", {class: "edge"}, $("#edges"));
+  const style = e.kind === "tree"
+    ? {style: "stroke:var(--tree)", "stroke-width": 1, "stroke-dasharray": "4 4", opacity: 0.6}
+    : {style: `stroke:${RELATIONS[e.type].color}`, "stroke-width": 1.8, "marker-end": `url(#${RELATIONS[e.type].marker})`};
+  const line = el("line", style, g);
+  const label = e.kind === "tree" ? null : el("text", {class: "edge-label", "text-anchor": "middle"}, g);
+  if (label) label.textContent = e.type;
+  const item = {e, g, line, label};
+  edgeEls.push(item); touching.get(e.source).push(item); touching.get(e.target).push(item);
+}
+for (const n of DATA.nodes) {
+  const g = el("g", {class: "node", "data-id": n.id}, $("#nodes"));
+  const h = n.size / 2;
+  let shape;
+  if (n.type === "Felsefe") shape = el("polygon", {points: [0, 1, 2, 3, 4, 5].map(i => `${(h * Math.cos(Math.PI / 3 * i + Math.PI / 6)).toFixed(1)},${(h * Math.sin(Math.PI / 3 * i + Math.PI / 6)).toFixed(1)}`).join(" ")}, g);
+  else if (n.type === "Tutum") shape = el("rect", {x: -h, y: -h, width: n.size, height: n.size, rx: 8}, g);
+  else if (n.type === "Kural seti") shape = el("polygon", {points: `0,${-h} ${h},0 0,${h} ${-h},0`}, g);
+  else shape = el("circle", {r: h}, g);
+  shape.setAttribute("class", "shape"); shape.setAttribute("style", `fill:${tone(n)}`);
+  if (!n.written) { shape.setAttribute("fill-opacity", 0.15); shape.setAttribute("stroke-dasharray", "4 3"); shape.style.stroke = "var(--muted)"; }
+  const text = el("text", {"text-anchor": "middle", y: h + 16}, g);
+  wrap(n.label, 22).forEach((line, i) => { const t = el("tspan", {x: 0, dy: i ? "1.15em" : 0}, text); t.textContent = line; });
+  nodeEls.set(n.id, g);
+}
+function wrap(text, width) {
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    if ((lines[lines.length - 1] + " " + word).trim().length > width && lines[lines.length - 1]) lines.push(word);
+    else lines[lines.length - 1] = (lines[lines.length - 1] + " " + word).trim();
+  }
+  return lines;
+}
+function placeEdge(item) {
+  const s = pos[item.e.source], t = pos[item.e.target];
+  const dx = t.x - s.x, dy = t.y - s.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const rs = nodes.get(item.e.source).size / 2, rt = nodes.get(item.e.target).size / 2 + (item.e.kind === "tree" ? 0 : 4);
+  const x1 = s.x + ux * rs, y1 = s.y + uy * rs, x2 = t.x - ux * rt, y2 = t.y - uy * rt;
+  item.line.setAttribute("x1", x1); item.line.setAttribute("y1", y1); item.line.setAttribute("x2", x2); item.line.setAttribute("y2", y2);
+  if (item.label) { item.label.setAttribute("x", (x1 + x2) / 2); item.label.setAttribute("y", (y1 + y2) / 2 - 4); }
+}
+function placeNode(id) {
+  nodeEls.get(id).setAttribute("transform", `translate(${pos[id].x},${pos[id].y})`);
+  touching.get(id).forEach(placeEdge);
+}
+function applyView() { $("#world").setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); }
+function toWorld(ev) { const r = $("#svg").getBoundingClientRect(); return {x: (ev.clientX - r.left - view.x) / view.k, y: (ev.clientY - r.top - view.y) / view.k}; }
+function zoomAt(factor, cx, cy) {
+  const k = Math.min(4, Math.max(0.12, view.k * factor));
+  view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; applyView();
+}
+function fit() {
+  const shown = DATA.nodes.filter(n => !nodeEls.get(n.id).classList.contains("hidden"));
+  if (!shown.length) return;
+  const r = $("#svg").getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const xs = shown.map(n => pos[n.id].x), ys = shown.map(n => pos[n.id].y);
+  const minX = Math.min(...xs) - 90, maxX = Math.max(...xs) + 90, minY = Math.min(...ys) - 70, maxY = Math.max(...ys) + 110;
+  view.k = Math.min(2, Math.max(0.12, Math.min(r.width / (maxX - minX), r.height / (maxY - minY))));
+  view.x = (r.width - (maxX + minX) * view.k) / 2; view.y = (r.height - (maxY + minY) * view.k) / 2; applyView();
+}
+
+let drag = null;
+$("#svg").addEventListener("pointerdown", ev => {
+  const g = ev.target.closest(".node"), p = toWorld(ev);
+  drag = g ? {node: g.dataset.id, dx: pos[g.dataset.id].x - p.x, dy: pos[g.dataset.id].y - p.y}
+           : {vx: view.x, vy: view.y};
+  Object.assign(drag, {sx: ev.clientX, sy: ev.clientY, moved: false});
+  $("#svg").setPointerCapture(ev.pointerId);
+});
+$("#svg").addEventListener("pointermove", ev => {
+  if (!drag) return;
+  if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 3) drag.moved = true;
+  if (drag.node) { const p = toWorld(ev); pos[drag.node] = {x: p.x + drag.dx, y: p.y + drag.dy}; placeNode(drag.node); }
+  else { view.x = drag.vx + ev.clientX - drag.sx; view.y = drag.vy + ev.clientY - drag.sy; applyView(); }
+});
+const DOUBLE_CLICK_MS = 400;  // pointer capture keeps dblclick off the node, so a second click is timed here
+let lastClick = null;
+$("#svg").addEventListener("pointerup", ev => {
+  if (drag && drag.node) {
+    if (drag.moved) store.set(KEY, pos);
+    else {
+      const twice = lastClick && lastClick.id === drag.node && ev.timeStamp - lastClick.at < DOUBLE_CLICK_MS;
+      select(drag.node, twice ? "zoom" : null);
+      lastClick = {id: twice ? null : drag.node, at: ev.timeStamp};
+    }
+  }
+  // a quick extra click after the zoom lands beside the moved node; it must not drop the selection
+  else if (drag && !drag.moved && !(lastClick && ev.timeStamp - lastClick.at < DOUBLE_CLICK_MS)) select(null);
+  drag = null;
+});
+$("#svg").addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const r = $("#svg").getBoundingClientRect();
+  zoomAt(Math.exp(-ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top);
+}, {passive: false});
+function zoomCenter(f) { const r = $("#svg").getBoundingClientRect(); zoomAt(f, r.width / 2, r.height / 2); }
+$("#zin").onclick = () => zoomCenter(1.25); $("#zout").onclick = () => zoomCenter(0.8); $("#zfit").onclick = fit;
+
+const filters = {type: new Set(), book: new Set(), relation: new Set()};
+function buildFilters() {
+  const groups = [
+    ["type", "Düğüm türü", [...new Set(DATA.nodes.map(n => n.type))], v => esc(v)],
+    ["book", "Kaynak (renk)", [...new Set(DATA.nodes.map(n => n.book))], v => `<span class="swatch" style="background:var(--${BOOKS[v].tones}-1)"></span>${BOOKS[v].label}`],
+    ["relation", "İlişki türü", Object.keys(RELATIONS), v => `<span class="swatch" style="background:${RELATIONS[v].color}"></span>${esc(v)}`]];
+  $("#filters").innerHTML = groups.map(([key, title, values, label]) =>
+    `<fieldset><legend>${title}</legend>${values.map(v => `<label><input type="checkbox" data-filter="${key}" value="${esc(v)}" checked> ${label(v)}</label>`).join("")}</fieldset>`).join("");
+  groups.forEach(([key, , values]) => values.forEach(v => filters[key].add(v)));
+  $("#filters").addEventListener("change", ev => {
+    const box = ev.target; if (!box.dataset.filter) return;
+    box.checked ? filters[box.dataset.filter].add(box.value) : filters[box.dataset.filter].delete(box.value);
+    applyFilters();
+  });
+}
+function neighbours(id) {
+  const ids = new Set([id]);
+  relations.forEach(e => { if (e.source === id) ids.add(e.target); if (e.target === id) ids.add(e.source); });
+  return ids;
+}
+function applyFilters() {
+  const only = $("#only").checked && selected ? neighbours(selected) : null;
+  const q = query();
+  const visible = new Set(DATA.nodes.filter(n => filters.type.has(n.type) && filters.book.has(n.book) &&
+    (!only || only.has(n.id))).map(n => n.id));
+  const near = selected ? neighbours(selected) : null;
+  const matched = new Set(q ? DATA.nodes.filter(n => matchOf(n, q)).map(n => n.id) : []);
+  DATA.nodes.forEach(n => {
+    const g = nodeEls.get(n.id);
+    g.classList.toggle("hidden", !visible.has(n.id));
+    g.classList.toggle("nomatch", !!q && !matched.has(n.id));
+    g.classList.toggle("dim", !!near && !near.has(n.id));
+    g.classList.toggle("sel", n.id === selected);
+  });
+  edgeEls.forEach(item => {
+    const e = item.e, shown = visible.has(e.source) && visible.has(e.target) &&
+      (e.kind === "tree" ? $("#tree").checked : filters.relation.has(e.type));
+    item.g.classList.toggle("hidden", !shown);
+    const focus = selected && e.kind === "relation" && (e.source === selected || e.target === selected);
+    item.g.classList.toggle("focus", !!focus);
+    const outsideSearch = !!q && !(matched.has(e.source) && matched.has(e.target));
+    item.g.classList.toggle("dim", (!!selected && !focus) || outsideSearch);
+  });
+}
+
+function nodeLink(id) { return `<a data-id="${esc(id)}">${esc(nodes.get(id).label)}</a>`; }
+function relationList(list, outgoing, current) {
+  if (!list.length) return "<p>Yok.</p>";
+  return list.map(e => {
+    const a = outgoing ? `<strong>${esc(current.label)}</strong>` : nodeLink(e.source);
+    const b = outgoing ? nodeLink(e.target) : `<strong>${esc(current.label)}</strong>`;
+    return `<div class="rel"><div>${SENTENCE[e.type](a, b)}</div>${e.reason ? `<div class="why">Neden: ${e.reason}</div>` : ""}</div>`;
+  }).join("");
+}
+function showHelp() {
+  $("#panel-body").innerHTML = $("#help-text").innerHTML;
+  $("#panel-body").querySelectorAll(".example").forEach(span => {
+    const e = relations.find(r => r.type === span.dataset.type);
+    if (e) span.innerHTML = ` <em>Bu bankadan örnek:</em> ${SENTENCE[e.type](nodeLink(e.source), nodeLink(e.target))}${e.reason ? " Neden: " + e.reason : ""}`;
+  });
+}
+function showNode(n) {
+  const chips = [n.type, BOOKS[n.book].label, n.status, n.trust, `PageRank ${n.place}. sırada`].filter(Boolean);
+  const out = relations.filter(e => e.source === n.id), inc = relations.filter(e => e.target === n.id);
+  $("#panel-body").innerHTML = `<h2>${esc(n.label)}</h2>
+    <div class="file">md dosyası: ${esc(n.file || "henüz yazılmadı")}</div>
+    <div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>
+    ${n.description ? `<p>${esc(n.description)}</p>` : ""}
+    ${n.source ? `<div class="book"><strong>Kitapta:</strong> ${esc(n.source)}</div>` : ""}
+    <details class="section"><summary>Bu düğümden çıkan oklar (${out.length})</summary>${relationList(out, true, n)}</details>
+    <details class="section"><summary>Bu düğüme gelen oklar (${inc.length})</summary>${relationList(inc, false, n)}</details>
+    <h3>md içeriği</h3><div class="content">${n.html || "<p>Bu düğümün henüz dosyası yok.</p>"}</div>
+    ${n.page ? `<p><a href="${esc(n.page)}">Notion sayfası olarak aç</a></p>` : ""}`;
+  $("#panel").scrollTop = 0;
+}
+function highlight(root, q) {
+  if (!q) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found = [];
+  while (walker.nextNode()) if (lower(walker.currentNode.data).includes(q)) found.push(walker.currentNode);
+  found.forEach(t => {
+    const low = lower(t.data), frag = document.createDocumentFragment();
+    let last = 0, i;
+    while ((i = low.indexOf(q, last)) >= 0) {
+      frag.append(t.data.slice(last, i));
+      const m = document.createElement("mark"); m.textContent = t.data.slice(i, i + q.length); frag.append(m);
+      last = i + q.length;
+    }
+    frag.append(t.data.slice(last)); t.replaceWith(frag);
+  });
+  root.querySelectorAll("mark").forEach(m => { const box = m.closest("details"); if (box) box.open = true; });
+  const first = root.querySelector("mark");
+  if (first) first.scrollIntoView({block: "center"});
+}
+// move: "zoom" centres the node and brings it close, "pan" only centres it.
+function select(id, move) {
+  selected = id && nodes.has(id) ? id : null;
+  if (selected && selected !== hashNode()) { visit += 1; history.pushState({visit}, "", "#n=" + encodeURIComponent(selected)); }
+  $("#back").disabled = visit === 0;
+  selected ? showNode(nodes.get(selected)) : showHelp();
+  if (selected && document.body.classList.contains("panel-closed")) setPanel(dock);
+  if (selected) highlight($("#panel-body"), query());
+  applyFilters();
+  if (selected && move) {
+    const r = $("#svg").getBoundingClientRect();
+    if (move === "zoom") view.k = Math.max(view.k, FOCUS_ZOOM);
+    view.x = r.width / 2 - pos[selected].x * view.k; view.y = r.height / 2 - pos[selected].y * view.k; applyView();
+  }
+}
+addEventListener("popstate", ev => {
+  visit = ev.state?.visit ?? 0;
+  select(hashNode(), "pan");
+});
+$("#back").onclick = () => history.back();
+$("#panel").addEventListener("click", ev => {
+  const a = ev.target.closest("a[data-id]");
+  if (a) { ev.preventDefault(); select(a.dataset.id, "zoom"); }
+});
+
+const resizer = $("#resizer");
+let resizing = false;
+resizer.addEventListener("pointerdown", ev => { resizing = true; resizer.setPointerCapture(ev.pointerId); });
+resizer.addEventListener("pointermove", ev => {
+  if (!resizing) return;
+  const wanted = document.body.classList.contains("panel-left") ? ev.clientX : window.innerWidth - ev.clientX;
+  const width = Math.min(window.innerWidth * 0.85, Math.max(260, wanted));
+  document.documentElement.style.setProperty("--panel-w", width + "px");
+});
+resizer.addEventListener("pointerup", () => { resizing = false; store.set(WIDTH_KEY, getComputedStyle(document.documentElement).getPropertyValue("--panel-w")); });
+const savedWidth = store.get(WIDTH_KEY);
+if (savedWidth) document.documentElement.style.setProperty("--panel-w", savedWidth);
+
+function searchHits() {
+  const q = query();
+  return q ? DATA.nodes.filter(n => !nodeEls.get(n.id).classList.contains("hidden"))
+    .map(n => ({n, hit: matchOf(n, q)})).filter(r => r.hit) : [];
+}
+function snippet(hit, q) {
+  const s = Math.max(0, hit.i - 40), e = Math.min(hit.text.length, hit.i + q.length + 70);
+  return (s ? "…" : "") + esc(hit.text.slice(s, hit.i)) + "<mark>" + esc(hit.text.slice(hit.i, hit.i + q.length)) + "</mark>" +
+    esc(hit.text.slice(hit.i + q.length, e)) + (e < hit.text.length ? "…" : "");
+}
+function showResults() {
+  const q = query(), box = $("#results");
+  if (!q) { box.classList.add("hidden"); return; }
+  const hits = searchHits();
+  box.innerHTML = hits.length
+    ? hits.map(({n, hit}) => `<div class="hit" data-id="${esc(n.id)}"><strong>${esc(n.label)}</strong><div class="where">${hit.where}: ${snippet(hit, q)}</div></div>`).join("")
+    : `<div class="none">Eşleşen düğüm yok.</div>`;
+  box.classList.remove("hidden");
+}
+$("#search").addEventListener("input", () => { applyFilters(); showResults(); });
+$("#search").addEventListener("focus", showResults);
+$("#search").addEventListener("keydown", ev => {
+  if (ev.key === "Escape") { ev.target.value = ""; applyFilters(); showResults(); }
+  if (ev.key === "Enter") { const first = searchHits()[0]; if (first) { select(first.n.id, "zoom"); $("#results").classList.add("hidden"); } }
+});
+$("#results").addEventListener("click", ev => {
+  const hit = ev.target.closest(".hit");
+  if (hit) { select(hit.dataset.id, "zoom"); $("#results").classList.add("hidden"); }
+});
+document.addEventListener("pointerdown", ev => { if (!ev.target.closest(".search-wrap")) $("#results").classList.add("hidden"); });
+$("#main-node").onclick = () => {
+  const top = DATA.nodes.reduce((a, b) => a.place < b.place ? a : b);
+  view.k = Math.max(view.k, 0.9);
+  select(top.id, "zoom");
+};
+$("#tree").onchange = applyFilters;
+$("#only").onchange = () => { applyFilters(); fit(); };
+$("#help").onclick = () => { select(null); if (document.body.classList.contains("panel-closed")) setPanel(dock); };
+const DOCK_KEY = "principles-panel-dock";
+let dock = ["left", "right", "center"].includes(store.get(DOCK_KEY)) ? store.get(DOCK_KEY) : "right";
+function setPanel(mode) {
+  document.body.classList.remove("panel-left", "panel-right", "panel-center", "panel-closed");
+  document.body.classList.add("panel-" + mode);
+  if (mode !== "closed") { dock = mode; store.set(DOCK_KEY, mode); }
+  document.querySelectorAll(".panel-bar [data-dock]").forEach(b => b.classList.toggle("on", b.dataset.dock === mode));
+}
+document.querySelector(".panel-bar").addEventListener("click", ev => { const b = ev.target.closest("[data-dock]"); if (b) setPanel(b.dataset.dock); });
+$("#close-panel").onclick = () => setPanel("closed");
+$("#open-panel").onclick = () => setPanel(dock);
+$("#backdrop").onclick = () => setPanel("closed");
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.body.classList.contains("panel-center")) setPanel("closed"); });
+setPanel(dock);
+$("#reset").onclick = () => {
+  store.del(KEY);
+  DATA.nodes.forEach(n => { pos[n.id] = {...DATA.positions[n.id]}; placeNode(n.id); });
+  fit();
+};
+
+const title = $("#title"), TITLE_KEY = "principles-title:" + location.pathname, BANK_TITLE = title.textContent;
+function showTitle(text) { title.textContent = text; document.title = text; }
+showTitle(store.get(TITLE_KEY) || BANK_TITLE);
+function saveTitle() {
+  const text = title.textContent.trim();
+  if (text && text !== BANK_TITLE) store.set(TITLE_KEY, text); else store.del(TITLE_KEY);
+  showTitle(text || BANK_TITLE);
+}
+title.addEventListener("keydown", ev => {
+  if (ev.key === "Escape") title.textContent = document.title;
+  if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); saveTitle(); title.blur(); }
+});
+title.addEventListener("blur", saveTitle);
+
+buildFilters();
+DATA.nodes.forEach(n => placeNode(n.id));
+select(hashNode());
+requestAnimationFrame(fit);
+addEventListener("load", fit);
+</script>
+</body></html>
