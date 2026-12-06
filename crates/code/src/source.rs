@@ -19,6 +19,13 @@ pub struct CodeSource<'a> {
     pub repo_named_by: &'a str,
 }
 
+/// The source every page that names one is read against, in id order.
+pub fn sources(bank: &Bank) -> impl Iterator<Item = (&str, CodeSource<'_>)> {
+    bank.pages
+        .iter()
+        .filter_map(|(id, _)| source_of(bank, id).map(|source| (id.as_str(), source)))
+}
+
 /// The source a page is read against: the nearest subsystem `overview` above it, else the bank's
 /// `index` page; `None` when neither names a repository.
 pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {

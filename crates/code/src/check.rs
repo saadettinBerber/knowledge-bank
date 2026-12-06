@@ -1,30 +1,52 @@
 use crate::{
-    git::{repository, tracked_files},
+    git::{GitError, tracked_files},
     references::{is_test_file, references},
+    source::sources,
 };
-use knowledge_markdown::Bank;
-use std::collections::BTreeSet;
+use knowledge_markdown::{Bank, Page};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
 
-/// Warnings for code paths and test classes the pages cite but the source repository (`x-repo` of the index page)
-/// no longer has. Nothing is checked when the index names no repository.
+/// Warnings for code paths and test classes the pages cite but the repository each page is read
+/// against no longer has.
 pub fn check(bank: &Bank) -> Vec<String> {
-    let Some(repo) = repository(bank) else {
-        return Vec::new();
-    };
-    match tracked_files(&repo) {
-        Ok(files) => warnings(bank, &files),
-        Err(_) => vec![format!(
-            "uyarı: {} okunamadı, kod yolları denetlenmedi",
-            repo.display()
-        )],
-    }
+    warnings_by_repository(bank, tracked_files)
 }
 
-/// The pure part of `check`: `files` are the repository's tracked files.
-pub fn warnings(bank: &Bank, files: &BTreeSet<String>) -> Vec<String> {
+/// Warnings grouped by the repository each page is read against; `tracked` lists one repository's
+/// tracked files.
+pub fn warnings_by_repository(
+    bank: &Bank,
+    tracked: impl Fn(&Path) -> Result<BTreeSet<String>, GitError>,
+) -> Vec<String> {
+    let mut pages_by_repository: BTreeMap<PathBuf, Vec<(&str, &Page)>> = BTreeMap::new();
+    for (id, source) in sources(bank) {
+        pages_by_repository
+            .entry(source.repo)
+            .or_default()
+            .push((id, &bank.pages[id]));
+    }
+
+    let mut found = Vec::new();
+    for (repo, pages) in &pages_by_repository {
+        match tracked(repo) {
+            Ok(files) => found.extend(warnings(pages, &files)),
+            Err(_) => found.push(format!(
+                "uyarı: {} okunamadı, kod yolları denetlenmedi",
+                repo.display()
+            )),
+        }
+    }
+    found
+}
+
+/// The pure part of `check`: `pages` are read against one repository, `files` are its tracked files.
+fn warnings(pages: &[(&str, &Page)], files: &BTreeSet<String>) -> Vec<String> {
     let folders: BTreeSet<&str> = files.iter().flat_map(|file| parents(file)).collect();
     let mut found = Vec::new();
-    for (id, page) in &bank.pages {
+    for &(id, page) in pages {
         let cited = references(page);
         for path in cited.paths {
             if !files.contains(path) && !folders.contains(path) {

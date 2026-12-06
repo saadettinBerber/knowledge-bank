@@ -1,8 +1,4 @@
-use knowledge_code::{
-    check::{check, warnings, warnings_by_repository},
-    git::GitError,
-    source::sources,
-};
+use knowledge_code::{check::warnings_by_repository, git::GitError, source::sources};
 use knowledge_markdown::{Bank, read};
 use std::{collections::BTreeSet, path::Path};
 
@@ -54,21 +50,22 @@ const PRESENT: [&str; 5] = [
 
 #[test]
 fn nothing_is_reported_while_every_cited_path_and_test_exists() {
-    assert_eq!(warnings(&fixture(), &files(&PRESENT)), Vec::<String>::new());
+    let found = warnings_by_repository(&fixture(), |_| Ok(files(&PRESENT)));
+
+    assert_eq!(found, Vec::<String>::new());
 }
 
 #[test]
 fn a_cited_file_the_repository_no_longer_has_is_reported() {
-    let found = warnings(
-        &fixture(),
-        &files(&[PRESENT[0], PRESENT[1], PRESENT[3], PRESENT[4]]),
-    );
+    let found = warnings_by_repository(&fixture(), |_| {
+        Ok(files(&[PRESENT[0], PRESENT[1], PRESENT[3], PRESENT[4]]))
+    });
     assert_eq!(found, [format!("uyarı: {REPORT}: yol yok: src/legacy.rs")]);
 }
 
 #[test]
 fn a_cited_folder_is_present_while_a_file_is_inside_it() {
-    let found = warnings(&fixture(), &files(&PRESENT[1..]));
+    let found = warnings_by_repository(&fixture(), |_| Ok(files(&PRESENT[1..])));
     assert_eq!(
         found,
         ["uyarı: station/sensor-reading: yol yok: src/sensor"]
@@ -77,13 +74,14 @@ fn a_cited_folder_is_present_while_a_file_is_inside_it() {
 
 #[test]
 fn a_cited_test_class_the_repository_no_longer_has_is_reported() {
-    let found = warnings(&fixture(), &files(&PRESENT[..4]));
+    let found = warnings_by_repository(&fixture(), |_| Ok(files(&PRESENT[..4])));
     assert_eq!(found, [format!("uyarı: {REPORT}: test yok: ArchiveTest")]);
 }
 
 #[test]
 fn an_unreadable_repository_is_one_warning_not_a_failure() {
-    let found = check(&fixture());
+    let found = warnings_by_repository(&fixture(), |_| Err(GitError::NoRepository));
+
     assert_eq!(found.len(), 1);
     assert!(found[0].ends_with("nowhere/station okunamadı, kod yolları denetlenmedi"));
 }
@@ -126,7 +124,9 @@ fn an_untyped_page_citing_a_missing_path_is_still_checked() {
 
 #[test]
 fn sources_lists_every_page_with_a_repository_in_id_order() {
-    let ids: Vec<&str> = sources(&bank("fleet")).map(|(id, _)| id).collect();
+    let fleet = bank("fleet");
+
+    let ids: Vec<&str> = sources(&fleet).map(|(id, _)| id).collect();
 
     assert_eq!(
         ids,
