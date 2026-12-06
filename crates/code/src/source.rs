@@ -6,6 +6,7 @@ use std::{env, path::PathBuf};
 const INDEX: &str = "index";
 const REPOSITORY: &str = "x-repo";
 const COMMIT: &str = "x-commit";
+const SUBSYSTEM: &str = "Subsystem";
 
 /// Where a page's cited code is read: its repository path, the commit it was checked against, and
 /// the page that named the repository.
@@ -16,10 +17,10 @@ pub struct CodeSource<'a> {
     pub repo_named_by: &'a str,
 }
 
-/// The source a page is read against: the nearest `overview` above it, else the bank's `index`
-/// page; `None` when neither names a repository.
+/// The source a page is read against: the nearest subsystem `overview` above it, else the bank's
+/// `index` page; `None` when neither names a repository.
 pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
-    let nearest = nearest_page(bank, id);
+    let nearest = nearest_subsystem(bank, id);
     let index = index_page(bank);
     let (repo, repo_named_by) = named_field(nearest, index, REPOSITORY)?;
     let commit = named_field(nearest, index, COMMIT).map(|(commit, _)| commit);
@@ -31,12 +32,13 @@ pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
     })
 }
 
-/// The nearest enclosing `overview` page with its canonical id.
-fn nearest_page<'a>(bank: &'a Bank, id: &str) -> Option<(&'a str, &'a Page)> {
+/// The nearest enclosing `type: Subsystem` page with its canonical id.
+fn nearest_subsystem<'a>(bank: &'a Bank, id: &str) -> Option<(&'a str, &'a Page)> {
     bank.enclosing_overviews(id)
         .into_iter()
-        .next()
-        .and_then(|overview| bank.pages.get(overview).map(|page| (overview, page)))
+        .filter_map(|overview| bank.pages.get_key_value(overview))
+        .find(|(_, page)| page_field(page, "type") == Some(SUBSYSTEM))
+        .map(|(id, page)| (id.as_str(), page))
 }
 
 fn index_page(bank: &Bank) -> Option<(&str, &Page)> {
