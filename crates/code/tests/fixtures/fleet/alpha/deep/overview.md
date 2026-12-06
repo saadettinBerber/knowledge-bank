@@ -1,6 +1,7 @@
 ---
 type: Area
 title: Derin alan
+x-repo: ~/nowhere/ignored
 ---
 
 # Derin alan

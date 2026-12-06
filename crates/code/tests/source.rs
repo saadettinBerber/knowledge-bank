@@ -74,6 +74,51 @@ fn a_page_outside_every_folder_uses_the_index_values() {
 }
 
 #[test]
+fn a_page_below_an_area_belongs_to_the_enclosing_subsystem() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "alpha/deep/leaf");
+
+    assert!(
+        source.repo.ends_with("nowhere/alpha"),
+        "repo {:?} should end with nowhere/alpha",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("aaaaaaa"));
+    assert_eq!(source.repo_named_by, "alpha/overview");
+}
+
+#[test]
+fn an_area_overview_is_ignored_even_when_it_names_a_repository() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "alpha/deep/overview");
+
+    assert!(
+        source.repo.ends_with("nowhere/alpha"),
+        "repo {:?} should end with nowhere/alpha",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("aaaaaaa"));
+    assert_eq!(source.repo_named_by, "alpha/overview");
+}
+
+#[test]
+fn a_subsystem_that_names_nothing_does_not_inherit_the_subsystem_around_it() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "alpha/inner/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/fleet"),
+        "repo {:?} should end with nowhere/fleet",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("1111111"));
+    assert_eq!(source.repo_named_by, "index");
+}
+
+#[test]
 fn a_bank_that_names_no_repository_anywhere_has_no_source() {
     let bank = fixture("bare");
 
