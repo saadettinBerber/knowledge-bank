@@ -19,6 +19,13 @@ struct Pin<'a> {
     repo: PathBuf,
     commit: &'a str,
 }
+
+impl<'a> Pin<'a> {
+    fn new(repo: PathBuf, commit: &'a str) -> Self {
+        Self { repo, commit }
+    }
+}
+
 #[derive(Debug)]
 pub enum GitError {
     NoRepository,
@@ -81,16 +88,14 @@ fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError
 }
 
 fn pinned<'a>((id, source): (String, CodeSource<'a>)) -> Result<(String, Pin<'a>), GitError> {
-    let Some(commit) = source.commit else {
-        return Err(GitError::NoCommit {
-            repo_named_by: source.repo_named_by.into(),
-        });
-    };
-    let pin = Pin {
-        repo: source.repo,
-        commit,
-    };
-    Ok((id, pin))
+    let commit = source.commit.ok_or_else(|| missing_commit(&source))?;
+    Ok((id, Pin::new(source.repo, commit)))
+}
+
+fn missing_commit(source: &CodeSource<'_>) -> GitError {
+    GitError::NoCommit {
+        repo_named_by: source.repo_named_by.into(),
+    }
 }
 
 fn changes_by_page(

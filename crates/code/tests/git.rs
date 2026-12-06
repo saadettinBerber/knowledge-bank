@@ -37,6 +37,19 @@ fn write(repo: &Path, file: &str, text: &str) {
     fs::write(path, text).expect("write file");
 }
 
+fn fixture(name: &str) -> Bank {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    read(&path).expect("valid fixture")
+}
+
+fn no_commit_named_by(page: &str) -> GitError {
+    GitError::NoCommit {
+        repo_named_by: page.into(),
+    }
+}
+
 #[test]
 fn files_changed_since_a_commit_include_edits_additions_deletions_and_both_sides_of_a_rename() {
     let repo = tempfile::tempdir().expect("temp dir");
@@ -124,10 +137,8 @@ fn an_index_repository_without_typed_pages_is_not_an_error() {
 
 #[test]
 fn a_page_with_a_repository_and_no_commit_names_the_page_that_named_the_repository() {
-    let bank = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fleet"))
-        .expect("valid fixture");
-
-    let error = changed_files_by_page(&bank).expect_err("half/overview names no commit");
+    let error =
+        changed_files_by_page(&fixture("fleet")).expect_err("half/overview names no commit");
 
     assert!(matches!(
         &error,
@@ -141,10 +152,7 @@ fn a_page_with_a_repository_and_no_commit_names_the_page_that_named_the_reposito
 
 #[test]
 fn a_missing_repository_message_says_where_to_write_it() {
-    let bank = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bare"))
-        .expect("valid fixture");
-
-    let error = changed_files_by_page(&bank).expect_err("no page names a repository");
+    let error = changed_files_by_page(&fixture("bare")).expect_err("no page names a repository");
 
     let message = error.to_string();
     assert!(message.contains("index.md"), "{message}");
@@ -153,9 +161,7 @@ fn a_missing_repository_message_says_where_to_write_it() {
 
 #[test]
 fn control_characters_are_escaped_in_an_error_message() {
-    let error = GitError::NoCommit {
-        repo_named_by: "a\nb".into(),
-    };
+    let error = no_commit_named_by("a\nb");
 
     let message = error.to_string();
 

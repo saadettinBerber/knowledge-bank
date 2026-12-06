@@ -3,7 +3,7 @@ mod common;
 use common::{copy, git, kb, repo_with, write};
 use std::{
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Output},
 };
 
 const FLOW_PAGE: &str = "---\ntype: Note\nx-paths: [src/flow.rs]\n---\n\n# Akış\n";
@@ -75,14 +75,19 @@ fn stale_lists_a_dependent_in_another_repository_as_depends_on() {
 #[test]
 fn a_subsystem_with_a_repository_and_no_commit_fails_with_the_no_commit_code() {
     let work = tempfile::tempdir().expect("temp dir");
-    let data_home = half_repository_bank(work.path());
+    let bank = half_repository_bank(work.path());
+    let output = kb_failure(&bank, &["fleet", "stale", "--json"]);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_kb"))
-        .args(["fleet", "stale", "--json"])
-        .env("XDG_DATA_HOME", &data_home)
-        .output()
-        .expect("kb runs");
+    assert_no_commit_failure(&output);
+}
 
+fn kb_failure(data_home: &Path, arguments: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kb"));
+    command.args(arguments).env("XDG_DATA_HOME", data_home);
+    command.output().expect("kb runs")
+}
+
+fn assert_no_commit_failure(output: &Output) {
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains(r#""code":"no_commit""#), "{stderr}");
@@ -121,16 +126,26 @@ fn two_repository_bank(work: &Path) -> PathBuf {
 }
 
 fn half_repository_bank(work: &Path) -> PathBuf {
-    let repo = work.join("half-code");
-    repo_with(&repo, &["src/flow.rs"]);
+    let repo = repo_with_one_file(work, "half-code");
     let bank = work.join("data/knowledge-bank/fleet");
-    write(&bank.join("index.md"), "---\ntitle: Filo\n---\n");
-    write(
-        &bank.join("alpha/overview.md"),
-        &format!("---\ntype: Subsystem\nx-repo: {}\n---\n", repo.display()),
-    );
-    write(&bank.join("alpha/flow.md"), FLOW_PAGE);
+    write_half_bank(&bank, &repo);
     work.join("data")
+}
+
+fn repo_with_one_file(work: &Path, name: &str) -> PathBuf {
+    let repo = work.join(name);
+    repo_with(&repo, &["src/flow.rs"]);
+    repo
+}
+
+fn write_half_bank(bank: &Path, repo: &Path) {
+    write(&bank.join("index.md"), "---\ntitle: Filo\n---\n");
+    write(&bank.join("alpha/overview.md"), &half_subsystem(repo));
+    write(&bank.join("alpha/flow.md"), FLOW_PAGE);
+}
+
+fn half_subsystem(repo: &Path) -> String {
+    format!("---\ntype: Subsystem\nx-repo: {}\n---\n", repo.display())
 }
 
 fn add_alpha_relation(data_home: &Path) {

@@ -3,6 +3,8 @@ use knowledge_markdown::{Bank, read};
 use std::{collections::BTreeSet, fs, path::Path};
 
 const REPORT: &str = "station/daily-report";
+const SOURCE_INDEX: &str = "---\nx-repo: nowhere/repo\nx-commit: \"1111111\"\n---\n";
+const MISSING_PATH_PAGE: &str = "---\nx-paths: [src/missing.rs]\n---\n";
 
 fn fixture() -> Bank {
     read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/station"))
@@ -24,16 +26,8 @@ fn files(paths: &[&str]) -> BTreeSet<String> {
 
 fn bank_with_newline_page() -> Bank {
     let dir = tempfile::tempdir().expect("temp dir");
-    write_page(
-        dir.path(),
-        "index.md",
-        "---\nx-repo: nowhere/repo\nx-commit: \"1111111\"\n---\n",
-    );
-    write_page(
-        dir.path(),
-        "a\nb.md",
-        "---\nx-paths: [src/missing.rs]\n---\n",
-    );
+    write_page(dir.path(), "index.md", SOURCE_INDEX);
+    write_page(dir.path(), "a\nb.md", MISSING_PATH_PAGE);
     read(dir.path()).expect("valid bank")
 }
 
@@ -127,13 +121,7 @@ fn a_cited_test_class_the_repository_no_longer_has_is_reported() {
 fn control_characters_are_escaped_in_a_warning() {
     let found = warnings_by_repository(&bank_with_newline_page(), |_| Ok(BTreeSet::new()));
 
-    assert_eq!(found.len(), 1);
-    let warning = &found[0];
-    assert!(!warning.contains('\n'), "{warning}");
-    assert!(
-        warning.contains(r"a\nb: yol yok: src/missing.rs"),
-        "{warning}"
-    );
+    assert_eq!(found, [r"uyarı: a\nb: yol yok: src/missing.rs"]);
 }
 
 #[test]

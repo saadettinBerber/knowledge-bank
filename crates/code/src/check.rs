@@ -48,39 +48,64 @@ fn warnings_for_repository(
 ) -> Vec<String> {
     match tracked(repo) {
         Ok(files) => warnings(pages, &files),
-        Err(_) => vec![format!(
-            "uyarı: {} okunamadı, kod yolları denetlenmedi",
-            escape_control(&repo.display().to_string())
-        )],
+        Err(_) => vec![unreadable_warning(repo)],
     }
+}
+
+fn unreadable_warning(repo: &Path) -> String {
+    let path = escape_control(&repo.display().to_string());
+    format!("uyarı: {path} okunamadı, kod yolları denetlenmedi")
 }
 
 /// The pure part of `check`: `pages` are read against one repository, `files` are its tracked files.
 fn warnings(pages: &[(&str, &Page)], files: &BTreeSet<String>) -> Vec<String> {
-    let folders: BTreeSet<&str> = files.iter().flat_map(|file| parents(file)).collect();
-    let mut found = Vec::new();
-    for &(id, page) in pages {
-        let cited = references(page);
-        for path in cited.paths {
-            if !files.contains(path) && !folders.contains(path) {
-                found.push(format!(
-                    "uyarı: {}: yol yok: {}",
-                    escape_control(id),
-                    escape_control(path)
-                ));
-            }
-        }
-        for test in cited.tests {
-            if !files.iter().any(|path| is_test_file(path, test)) {
-                found.push(format!(
-                    "uyarı: {}: test yok: {}",
-                    escape_control(id),
-                    escape_control(test)
-                ));
-            }
-        }
+    let tracked = Tracked::new(files);
+    pages
+        .iter()
+        .flat_map(|&(id, page)| missing_code(id, page, &tracked))
+        .collect()
+}
+
+fn missing_code(id: &str, page: &Page, tracked: &Tracked<'_>) -> Vec<String> {
+    let cited = references(page);
+    let paths = missing_paths(id, &cited.paths, tracked);
+    let tests = missing_tests(id, &cited.tests, tracked);
+    [paths, tests].concat()
+}
+
+fn missing_paths(id: &str, paths: &[&str], tracked: &Tracked<'_>) -> Vec<String> {
+    let missing = paths.iter().filter(|path| !tracked.contains(path));
+    missing.map(|path| warning(id, "yol yok", path)).collect()
+}
+
+fn missing_tests(id: &str, tests: &BTreeSet<&str>, tracked: &Tracked<'_>) -> Vec<String> {
+    let missing = tests.iter().filter(|test| !tracked.has_test(test));
+    missing.map(|test| warning(id, "test yok", test)).collect()
+}
+
+fn warning(id: &str, kind: &str, value: &str) -> String {
+    let (escaped_id, escaped_value) = (escape_control(id), escape_control(value));
+    format!("uyarı: {escaped_id}: {kind}: {escaped_value}")
+}
+
+struct Tracked<'a> {
+    files: &'a BTreeSet<String>,
+    folders: BTreeSet<&'a str>,
+}
+
+impl<'a> Tracked<'a> {
+    fn new(files: &'a BTreeSet<String>) -> Self {
+        let folders = files.iter().flat_map(|file| parents(file)).collect();
+        Self { files, folders }
     }
-    found
+
+    fn contains(&self, path: &str) -> bool {
+        self.files.contains(path) || self.folders.contains(path)
+    }
+
+    fn has_test(&self, test: &str) -> bool {
+        self.files.iter().any(|path| is_test_file(path, test))
+    }
 }
 
 fn parents(file: &str) -> impl Iterator<Item = &str> {
