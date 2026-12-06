@@ -43,13 +43,16 @@ fn resolve_source<'a>(
     Some(code_source(repo, repo_named_by, commit))
 }
 
-#[rustfmt::skip]
 fn code_source<'a>(
     repo: &'a str,
     repo_named_by: &'a str,
     commit: Option<&'a str>,
 ) -> CodeSource<'a> {
-    CodeSource { repo: expand_home(repo), commit, repo_named_by }
+    CodeSource {
+        repo: expand_home(repo),
+        commit,
+        repo_named_by,
+    }
 }
 
 /// The repository field of a page and the page's canonical id.
