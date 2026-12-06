@@ -13,19 +13,7 @@ use std::{
     rc::Rc,
 };
 
-/// A repository and the commit its pages are read against.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Pin<'a> {
-    repo: PathBuf,
-    commit: &'a str,
-}
-
-impl<'a> Pin<'a> {
-    fn new(repo: PathBuf, commit: &'a str) -> Self {
-        Self { repo, commit }
-    }
-}
-
+/// Why the code files a bank's pages cite could not be listed.
 #[derive(Debug)]
 pub enum GitError {
     NoRepository,
@@ -77,14 +65,34 @@ pub fn changed_since(repo: &Path, commit: &str) -> Result<Vec<String>, GitError>
     .map(|out| out.lines().map(Into::into).collect())
 }
 
-fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError> {
-    let pages: Vec<(String, CodeSource<'a>)> = sources(bank)
-        .map(|(id, source)| (id.to_string(), source))
-        .collect();
-    if pages.is_empty() {
-        return Err(GitError::NoRepository);
+/// A repository and the commit its pages are read against.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Pin<'a> {
+    repo: PathBuf,
+    commit: &'a str,
+}
+
+impl<'a> Pin<'a> {
+    fn new(repo: PathBuf, commit: &'a str) -> Self {
+        Self { repo, commit }
     }
+}
+
+fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError> {
+    let pages = required_pages(sources_with_ids(bank))?;
     pages.into_iter().map(pinned).collect()
+}
+
+fn required_pages<T>(pages: Vec<T>) -> Result<Vec<T>, GitError> {
+    (!pages.is_empty())
+        .then_some(pages)
+        .ok_or(GitError::NoRepository)
+}
+
+fn sources_with_ids<'a>(bank: &'a Bank) -> Vec<(String, CodeSource<'a>)> {
+    sources(bank)
+        .map(|(id, _, source)| (id.to_string(), source))
+        .collect()
 }
 
 fn pinned<'a>((id, source): (String, CodeSource<'a>)) -> Result<(String, Pin<'a>), GitError> {

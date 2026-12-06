@@ -169,10 +169,10 @@ fn an_untyped_page_citing_a_missing_path_is_still_checked() {
 }
 
 #[test]
-fn sources_lists_every_page_with_a_repository_in_id_order() {
+fn sources_lists_every_page_whose_source_resolves_in_id_order() {
     let fleet = bank("fleet");
 
-    let ids: Vec<&str> = sources(&fleet).map(|(id, _)| id).collect();
+    let ids: Vec<&str> = sources(&fleet).map(|(id, _, _)| id).collect();
 
     assert_eq!(ids, FLEET_PAGE_IDS);
     assert_eq!(sources(&bank("bare")).count(), 0);

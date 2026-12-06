@@ -2,7 +2,7 @@ use crate::{
     escape::escape_control,
     git::{GitError, tracked_files},
     references::{is_test_file, references},
-    source::sources,
+    source::{CodeSource, sources},
 };
 use knowledge_markdown::{Bank, Page};
 use std::{
@@ -32,13 +32,18 @@ pub fn warnings_by_repository(
 
 fn pages_by_repository(bank: &Bank) -> BTreeMap<PathBuf, Vec<(&str, &Page)>> {
     let mut repositories: BTreeMap<PathBuf, Vec<(&str, &Page)>> = BTreeMap::new();
-    for (id, source) in sources(bank) {
-        repositories
-            .entry(source.repo)
-            .or_default()
-            .push((id, &bank.pages[id]));
-    }
+    sources(bank).for_each(|page| add_page(&mut repositories, page));
     repositories
+}
+
+fn add_page<'a>(
+    repositories: &mut BTreeMap<PathBuf, Vec<(&'a str, &'a Page)>>,
+    (id, page, source): (&'a str, &'a Page, CodeSource<'a>),
+) {
+    repositories
+        .entry(source.repo)
+        .or_default()
+        .push((id, page));
 }
 
 fn warnings_for_repository(

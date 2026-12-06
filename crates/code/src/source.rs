@@ -19,11 +19,12 @@ pub struct CodeSource<'a> {
     pub repo_named_by: &'a str,
 }
 
-/// The source every page that names one is read against, in id order.
-pub fn sources(bank: &Bank) -> impl Iterator<Item = (&str, CodeSource<'_>)> {
+/// The source of every page that resolves to a repository, in id order; a page that names no
+/// repository still resolves through the index.
+pub fn sources(bank: &Bank) -> impl Iterator<Item = (&str, &Page, CodeSource<'_>)> {
     bank.pages
         .iter()
-        .filter_map(|(id, _)| source_of(bank, id).map(|source| (id.as_str(), source)))
+        .filter_map(|(id, page)| source_of(bank, id).map(|source| (id.as_str(), page, source)))
 }
 
 /// The source a page is read against: the nearest subsystem `overview` above it, else the bank's
@@ -36,14 +37,39 @@ fn resolve_source<'a>(
     subsystem: Option<(&'a str, &'a Page)>,
     index: Option<(&'a str, &'a Page)>,
 ) -> Option<CodeSource<'a>> {
-    let (repo, repo_named_by) = named_field(subsystem, index, REPOSITORY)?;
-    let commit = commit_for(subsystem, index);
+    let subsystem_repository = subsystem.and_then(|(id, page)| repository_field(page, id));
+    let (repo, repo_named_by) = subsystem_repository.or_else(|| index_repository(index))?;
+    let commit = commit_for(subsystem, index, subsystem_repository);
+    Some(code_source(repo, repo_named_by, commit))
+}
 
-    Some(CodeSource {
-        repo: expand_home(repo),
-        commit,
-        repo_named_by,
-    })
+#[rustfmt::skip]
+fn code_source<'a>(
+    repo: &'a str,
+    repo_named_by: &'a str,
+    commit: Option<&'a str>,
+) -> CodeSource<'a> {
+    CodeSource { repo: expand_home(repo), commit, repo_named_by }
+}
+
+/// The repository field of a page and the page's canonical id.
+fn repository_field<'a>(page: &'a Page, id: &'a str) -> Option<(&'a str, &'a str)> {
+    page_field(page, REPOSITORY).map(|repo| (repo, id))
+}
+
+fn index_repository<'a>(index: Option<(&'a str, &'a Page)>) -> Option<(&'a str, &'a str)> {
+    index.and_then(|(id, page)| repository_field(page, id))
+}
+
+/// The subsystem's own commit when it names a repository; otherwise its commit, then the index's.
+fn commit_for<'a>(
+    subsystem: Option<(&str, &'a Page)>,
+    index: Option<(&str, &'a Page)>,
+    subsystem_repository: Option<(&str, &str)>,
+) -> Option<&'a str> {
+    let own_commit = subsystem.and_then(|(_, page)| page_field(page, COMMIT));
+    let inherited_commit = index.and_then(|(_, page)| page_field(page, COMMIT));
+    own_commit.or(inherited_commit.filter(|_| subsystem_repository.is_none()))
 }
 
 /// The nearest enclosing `type: Subsystem` page with its canonical id.
@@ -64,35 +90,6 @@ fn index_page(bank: &Bank) -> Option<(&str, &Page)> {
         .map(|(id, page)| (id.as_str(), page))
 }
 
-/// The field's value and the id of the page that names it; the subsystem wins over the index.
-fn named_field<'a>(
-    subsystem: Option<(&'a str, &'a Page)>,
-    index: Option<(&'a str, &'a Page)>,
-    key: &str,
-) -> Option<(&'a str, &'a str)> {
-    subsystem
-        .and_then(|(id, page)| page_field(page, key).map(|value| (value, id)))
-        .or_else(|| index.and_then(|(id, page)| page_field(page, key).map(|value| (value, id))))
-}
-
-/// The subsystem's own commit when it names a repository; otherwise its commit, then the index's.
-fn commit_for<'a>(
-    subsystem: Option<(&str, &'a Page)>,
-    index: Option<(&str, &'a Page)>,
-) -> Option<&'a str> {
-    let own_commit = subsystem.and_then(|(_, page)| page_field(page, COMMIT));
-    let index_commit = index.and_then(|(_, page)| page_field(page, COMMIT));
-    let inherited_commit = index_commit.filter(|_| !names_own_repository(subsystem));
-
-    own_commit.or(inherited_commit)
-}
-
-fn names_own_repository(subsystem: Option<(&str, &Page)>) -> bool {
-    subsystem
-        .and_then(|(_, page)| page_field(page, REPOSITORY))
-        .is_some()
-}
-
 fn page_field<'a>(page: &'a Page, key: &str) -> Option<&'a str> {
     page.front
         .get(key)
@@ -100,7 +97,7 @@ fn page_field<'a>(page: &'a Page, key: &str) -> Option<&'a str> {
         .filter(|value| !value.is_empty())
 }
 
-pub(crate) fn expand_home(path: &str) -> PathBuf {
+fn expand_home(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), env::var_os("HOME")) {
         (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
         _ => PathBuf::from(path),
