@@ -1,4 +1,8 @@
-use knowledge_code::check::{check, warnings};
+use knowledge_code::{
+    check::{check, warnings, warnings_by_repository},
+    git::GitError,
+    source::sources,
+};
 use knowledge_markdown::{Bank, read};
 use std::{collections::BTreeSet, path::Path};
 
@@ -9,8 +13,35 @@ fn fixture() -> Bank {
         .expect("valid fixture")
 }
 
+fn bank(name: &str) -> Bank {
+    read(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name),
+    )
+    .expect("valid fixture")
+}
+
 fn files(paths: &[&str]) -> BTreeSet<String> {
     paths.iter().map(|path| path.to_string()).collect()
+}
+
+fn tracked_in_fleet(
+    repo: &Path,
+    beta: &[&str],
+    fleet: &[&str],
+) -> Result<BTreeSet<String>, GitError> {
+    let present: &[&str] = if repo.ends_with("nowhere/alpha") {
+        &["src/engine.rs", "src/flow.rs", "src/deep.rs"]
+    } else if repo.ends_with("nowhere/beta") {
+        beta
+    } else if repo.ends_with("nowhere/fleet") {
+        fleet
+    } else {
+        &[]
+    };
+
+    Ok(files(present))
 }
 
 const PRESENT: [&str; 5] = [
@@ -55,4 +86,73 @@ fn an_unreadable_repository_is_one_warning_not_a_failure() {
     let found = check(&fixture());
     assert_eq!(found.len(), 1);
     assert!(found[0].ends_with("nowhere/station okunamadı, kod yolları denetlenmedi"));
+}
+
+#[test]
+fn a_path_missing_in_its_own_repository_is_reported_even_when_another_repository_has_it() {
+    let found = warnings_by_repository(&bank("fleet"), |repo| {
+        tracked_in_fleet(repo, &[], &["src/old.rs", "src/draft.rs"])
+    });
+
+    assert_eq!(found, ["uyarı: beta/flow: yol yok: src/flow.rs"]);
+}
+
+#[test]
+fn an_unreadable_repository_is_one_warning_per_repository() {
+    let found = warnings_by_repository(&bank("fleet"), |_| Err(GitError::NoRepository));
+
+    assert_eq!(found.len(), 5);
+    for (warning, repository) in found
+        .iter()
+        .zip(["alpha", "beta", "fleet", "half", "numeric"])
+    {
+        assert!(
+            warning.ends_with(&format!(
+                "nowhere/{repository} okunamadı, kod yolları denetlenmedi"
+            )),
+            "{warning}"
+        );
+    }
+}
+
+#[test]
+fn an_untyped_page_citing_a_missing_path_is_still_checked() {
+    let found = warnings_by_repository(&bank("fleet"), |repo| {
+        tracked_in_fleet(repo, &["src/flow.rs"], &["src/old.rs"])
+    });
+
+    assert_eq!(found, ["uyarı: legacy/draft: yol yok: src/draft.rs"]);
+}
+
+#[test]
+fn sources_lists_every_page_with_a_repository_in_id_order() {
+    let ids: Vec<&str> = sources(&bank("fleet")).map(|(id, _)| id).collect();
+
+    assert_eq!(
+        ids,
+        [
+            "alpha/deep/leaf",
+            "alpha/deep/overview",
+            "alpha/flow",
+            "alpha/inner/note",
+            "alpha/inner/overview",
+            "alpha/overview",
+            "beta/flow",
+            "beta/overview",
+            "emptyrepo/note",
+            "emptyrepo/overview",
+            "half/note",
+            "half/overview",
+            "index",
+            "late/note",
+            "late/overview",
+            "legacy/draft",
+            "legacy/note",
+            "legacy/overview",
+            "log",
+            "numeric/note",
+            "numeric/overview",
+        ]
+    );
+    assert_eq!(sources(&bank("bare")).count(), 0);
 }
