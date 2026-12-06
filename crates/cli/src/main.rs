@@ -1,19 +1,21 @@
 use knowledge_cli::{
-    launch::{Action, Command, Launch, LaunchError, bank_dir, wants_json},
+    launch::{Action, Command, Launch, LaunchError, Query, bank_dir, wants_json},
     query::{Answer, QueryError, answer, stale_answer},
     tools::{Tool, definitions},
-    view::{View, view_of},
+    view::{UnknownView, View, view_of},
 };
 use knowledge_code::{
     check::check,
     git::{GitError, changed_since, checked_commit, repository},
     stale::stale,
 };
+use knowledge_markdown::Bank;
 use serde_json::json;
 use std::{
     env,
     ffi::OsString,
     io::{self, Write},
+    path::Path,
     process::ExitCode,
 };
 
@@ -71,6 +73,23 @@ impl From<LaunchError> for Failure {
     }
 }
 
+/// How a command writes its answer: plain text or `--json`.
+#[derive(Clone, Copy)]
+enum AnswerFormat {
+    Text,
+    Json,
+}
+
+impl AnswerFormat {
+    fn from_launch(launch: &Launch) -> Self {
+        if launch.json { Self::Json } else { Self::Text }
+    }
+
+    fn is_json(self) -> bool {
+        matches!(self, Self::Json)
+    }
+}
+
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     let json = wants_json(&arguments);
@@ -94,53 +113,89 @@ fn main() -> ExitCode {
 
 fn run(arguments: Vec<OsString>) -> Result<String, Failure> {
     let launch = Launch::from_arguments(arguments)?;
-    let (bank, action) = match launch.command {
-        Command::Tools(None) => return Ok(format!("{}\n", definitions())),
-        Command::Tools(Some(tool)) => return Ok(format!("{}\n", Tool::definition(tool))),
-        Command::Bank { bank, action } => (bank, action),
-    };
-    let dir = bank_dir(&bank, env::var_os("XDG_DATA_HOME"), env::var_os("HOME"))?;
-    let bank =
-        knowledge_markdown::read(&dir).map_err(|error| Failure::new("bank_unreadable", error))?;
-    match action {
-        Action::Ask(query) => {
-            let answer = answer(&bank, &query).map_err(|error| match error {
-                QueryError::UnknownNode(_) => Failure {
-                    hint: Some(NOT_FOUND_HINT),
-                    ..Failure::new("not_found", error)
-                },
-            })?;
-            Ok(print(&answer, launch.json))
-        }
-        Action::Stale(count) => {
-            let repo = repository(&bank).ok_or(GitError::NoRepository)?;
-            let commit = checked_commit(&bank).ok_or(GitError::NoCommit)?;
-            let changed = changed_since(&repo, commit)?;
-            Ok(print(
-                &stale_answer(stale(&bank, |_| &changed), count),
-                launch.json,
-            ))
-        }
-        Action::Render => {
-            check(&bank)
-                .iter()
-                .for_each(|warning| eprintln!("{warning}"));
-            let view = view_of(&bank).map_err(|error| Failure {
-                hint: Some(VIEW_HINT),
-                ..Failure::new("unknown_view", error)
-            })?;
-            let summary = match view {
-                View::SoftwareConcerns => knowledge_software_concerns::render::render(&bank, &dir),
-                View::Principles => knowledge_principles::render::render(&bank, &dir),
-            }
-            .map_err(|error| Failure::new("render_failed", error))?;
-            Ok(if launch.json {
-                format!("{}\n", json!({ "summary": summary }))
-            } else {
-                summary + "\n"
-            })
-        }
+    let format = AnswerFormat::from_launch(&launch);
+    dispatch(launch.command, format)
+}
+
+fn dispatch(command: Command, format: AnswerFormat) -> Result<String, Failure> {
+    match command {
+        Command::Tools(None) => Ok(format!("{}\n", definitions())),
+        Command::Tools(Some(tool)) => Ok(format!("{}\n", Tool::definition(tool))),
+        Command::Bank { bank, action } => run_bank(&bank, action, format),
     }
+}
+
+fn run_bank(bank: &str, action: Action, format: AnswerFormat) -> Result<String, Failure> {
+    let dir = bank_dir(bank, env::var_os("XDG_DATA_HOME"), env::var_os("HOME"))?;
+    let bank = read_bank(&dir)?;
+    match action {
+        Action::Ask(query) => ask(&bank, &query, format),
+        Action::Stale(count) => list_stale(&bank, count, format),
+        Action::Render => render(&bank, &dir, format),
+    }
+}
+
+fn read_bank(dir: &Path) -> Result<Bank, Failure> {
+    knowledge_markdown::read(dir).map_err(|error| Failure::new("bank_unreadable", error))
+}
+
+fn ask(bank: &Bank, query: &Query, format: AnswerFormat) -> Result<String, Failure> {
+    let answer = answer(bank, query).map_err(not_found)?;
+    Ok(print(&answer, format.is_json()))
+}
+
+fn not_found(error: QueryError) -> Failure {
+    Failure {
+        hint: Some(NOT_FOUND_HINT),
+        ..Failure::new("not_found", error)
+    }
+}
+
+fn list_stale(bank: &Bank, count: usize, format: AnswerFormat) -> Result<String, Failure> {
+    let changed = changes_since_bank_commit(bank)?;
+    let found = stale_answer(stale(bank, |_| &changed), count);
+    Ok(print(&found, format.is_json()))
+}
+
+fn changes_since_bank_commit(bank: &Bank) -> Result<Vec<String>, Failure> {
+    let repo = repository(bank).ok_or(GitError::NoRepository)?;
+    let commit = checked_commit(bank).ok_or(GitError::NoCommit)?;
+    changed_since(&repo, commit).map_err(Into::into)
+}
+
+fn render(bank: &Bank, dir: &Path, format: AnswerFormat) -> Result<String, Failure> {
+    warn_about_code(bank);
+    let view = view_of(bank).map_err(unknown_view)?;
+    let summary = rendered_summary(view, bank, dir)?;
+    Ok(summary_output(summary, format))
+}
+
+fn warn_about_code(bank: &Bank) {
+    check(bank)
+        .iter()
+        .for_each(|warning| eprintln!("{warning}"));
+}
+
+fn unknown_view(error: UnknownView) -> Failure {
+    Failure {
+        hint: Some(VIEW_HINT),
+        ..Failure::new("unknown_view", error)
+    }
+}
+
+fn rendered_summary(view: View, bank: &Bank, dir: &Path) -> Result<String, Failure> {
+    match view {
+        View::SoftwareConcerns => knowledge_software_concerns::render::render(bank, dir),
+        View::Principles => knowledge_principles::render::render(bank, dir),
+    }
+    .map_err(|error| Failure::new("render_failed", error))
+}
+
+fn summary_output(summary: String, format: AnswerFormat) -> String {
+    if format.is_json() {
+        return format!("{}\n", json!({ "summary": summary }));
+    }
+    summary + "\n"
 }
 
 /// In text the note about left-out rows goes to stderr, so stdout stays one row per line.

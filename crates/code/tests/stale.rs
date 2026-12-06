@@ -46,32 +46,33 @@ fn a_file_nobody_cites_makes_nothing_stale() {
 
 #[test]
 fn a_node_is_stale_only_for_files_changed_in_its_own_repository() {
-    let (changed_nodes, _) = by_cause(stale_in_alpha_flow());
+    let (changed_nodes, _) = split_by_cause(stale_when_alpha_flow_changed());
 
     assert_eq!(changed_nodes, [changed_alpha_flow()]);
 }
 
 #[test]
 fn a_dependent_of_a_stale_node_is_listed_whatever_its_subsystem() {
-    let (_, dependents) = by_cause(stale_in_alpha_flow());
+    let (_, dependents) = split_by_cause(stale_when_alpha_flow_changed());
 
     assert_eq!(dependents, [depends_on_alpha_flow()]);
 }
 
-fn stale_in_alpha_flow() -> Vec<Stale> {
+fn stale_when_alpha_flow_changed() -> Vec<Stale> {
     let bank = fleet();
     let files = changed(&["src/flow.rs"]);
 
-    stale(&bank, |id| {
-        if id == "alpha/flow" {
-            files.as_slice()
-        } else {
-            &[]
-        }
-    })
+    stale(&bank, |id| changed_files_of(id, &files))
 }
 
-fn by_cause(found: Vec<Stale>) -> (Vec<Stale>, Vec<Stale>) {
+fn changed_files_of<'a>(id: &str, alpha_flow_files: &'a [String]) -> &'a [String] {
+    match id {
+        "alpha/flow" => alpha_flow_files,
+        _ => &[],
+    }
+}
+
+fn split_by_cause(found: Vec<Stale>) -> (Vec<Stale>, Vec<Stale>) {
     found
         .into_iter()
         .partition(|stale| matches!(stale.cause, Cause::Changed(_)))
