@@ -1,4 +1,5 @@
 use crate::{
+    escape::escape_control,
     git::{GitError, tracked_files},
     references::{is_test_file, references},
     source::sources,
@@ -49,7 +50,7 @@ fn warnings_for_repository(
         Ok(files) => warnings(pages, &files),
         Err(_) => vec![format!(
             "uyarı: {} okunamadı, kod yolları denetlenmedi",
-            repo.display()
+            escape_control(&repo.display().to_string())
         )],
     }
 }
@@ -62,12 +63,20 @@ fn warnings(pages: &[(&str, &Page)], files: &BTreeSet<String>) -> Vec<String> {
         let cited = references(page);
         for path in cited.paths {
             if !files.contains(path) && !folders.contains(path) {
-                found.push(format!("uyarı: {id}: yol yok: {path}"));
+                found.push(format!(
+                    "uyarı: {}: yol yok: {}",
+                    escape_control(id),
+                    escape_control(path)
+                ));
             }
         }
         for test in cited.tests {
             if !files.iter().any(|path| is_test_file(path, test)) {
-                found.push(format!("uyarı: {id}: test yok: {test}"));
+                found.push(format!(
+                    "uyarı: {}: test yok: {}",
+                    escape_control(id),
+                    escape_control(test)
+                ));
             }
         }
     }

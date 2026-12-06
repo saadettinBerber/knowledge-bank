@@ -53,7 +53,7 @@ impl From<GitError> for Failure {
     fn from(error: GitError) -> Self {
         let code = match error {
             GitError::NoRepository => "no_repository",
-            GitError::NoCommit => "no_commit",
+            GitError::NoCommit { .. } => "no_commit",
             GitError::Failed { .. } => "git_failed",
         };
         Self::new(code, error)

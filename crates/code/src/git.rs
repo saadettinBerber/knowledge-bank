@@ -1,5 +1,8 @@
 //! The only place that runs git; everything else works on plain file lists.
-use crate::source::{CodeSource, sources};
+use crate::{
+    escape::escape_control,
+    source::{CodeSource, sources},
+};
 use knowledge_markdown::Bank;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -19,18 +22,27 @@ struct Pin<'a> {
 #[derive(Debug)]
 pub enum GitError {
     NoRepository,
-    NoCommit,
+    NoCommit { repo_named_by: String },
     Failed { repo: PathBuf, output: String },
 }
 
 impl fmt::Display for GitError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoRepository => formatter.write_str("the bank's index.md names no x-repo"),
-            Self::NoCommit => formatter.write_str("the bank's index.md names no x-commit"),
-            Self::Failed { repo, output } => {
-                write!(formatter, "git failed in {}: {output}", repo.display())
-            }
+            Self::NoRepository => formatter.write_str(
+                "no page names x-repo (set it in index.md or in a subsystem's overview.md)",
+            ),
+            Self::NoCommit { repo_named_by } => write!(
+                formatter,
+                "{} names x-repo but no x-commit; write x-commit as quoted text, \
+                 a bare number reads as absent",
+                escape_control(repo_named_by)
+            ),
+            Self::Failed { repo, output } => write!(
+                formatter,
+                "git failed in {}: {output}",
+                escape_control(&repo.display().to_string())
+            ),
         }
     }
 }
@@ -69,7 +81,11 @@ fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError
 }
 
 fn pinned<'a>((id, source): (String, CodeSource<'a>)) -> Result<(String, Pin<'a>), GitError> {
-    let commit = source.commit.ok_or(GitError::NoCommit)?;
+    let Some(commit) = source.commit else {
+        return Err(GitError::NoCommit {
+            repo_named_by: source.repo_named_by.into(),
+        });
+    };
     let pin = Pin {
         repo: source.repo,
         commit,
