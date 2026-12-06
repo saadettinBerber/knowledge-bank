@@ -35,6 +35,16 @@ fn a_page_is_read_against_the_repository_and_commit_of_the_overview_above_it() {
 }
 
 #[test]
+fn an_x_repo_starting_with_tilde_is_read_under_home() {
+    let bank = fixture("fleet");
+    let home = std::env::var("HOME").expect("HOME is set");
+
+    let source = source_of_page(&bank, "alpha/flow");
+
+    assert_eq!(source.repo, Path::new(&home).join("nowhere/alpha"));
+}
+
+#[test]
 fn an_overview_belongs_to_its_own_folder() {
     let bank = fixture("fleet");
 
