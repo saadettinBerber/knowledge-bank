@@ -4,4 +4,5 @@
 pub mod check;
 pub mod git;
 pub mod references;
+pub mod source;
 pub mod stale;

@@ -1,8 +1,8 @@
 //! The only place that runs git; everything else works on plain file lists.
+use crate::source::expand_home;
 use knowledge_markdown::Bank;
 use std::{
     collections::BTreeSet,
-    env,
     error::Error,
     fmt,
     path::{Path, PathBuf},
@@ -79,11 +79,4 @@ fn index_field<'a>(bank: &'a Bank, key: &str) -> Option<&'a str> {
         .and_then(|index| index.front.get(key))
         .and_then(|value| value.as_str())
         .filter(|value| !value.is_empty())
-}
-
-fn expand_home(path: &str) -> PathBuf {
-    match (path.strip_prefix("~/"), env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ => PathBuf::from(path),
-    }
 }
