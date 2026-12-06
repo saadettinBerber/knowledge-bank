@@ -117,7 +117,7 @@ fn run(arguments: Vec<OsString>) -> Result<String, Failure> {
             let commit = checked_commit(&bank).ok_or(GitError::NoCommit)?;
             let changed = changed_since(&repo, commit)?;
             Ok(print(
-                &stale_answer(stale(&bank, &changed), count),
+                &stale_answer(stale(&bank, |_| &changed), count),
                 launch.json,
             ))
         }

@@ -17,14 +17,15 @@ pub struct Stale {
     pub cause: Cause,
 }
 
-/// Nodes citing a changed file (sorted by id), then the nodes that directly depend on them.
-pub fn stale(bank: &Bank, changed: &[String]) -> Vec<Stale> {
+/// Nodes citing a file changed in their own repository (sorted by id), then the nodes that
+/// directly depend on them.
+pub fn stale<'c>(bank: &Bank, changed: impl Fn(&str) -> &'c [String]) -> Vec<Stale> {
     let mut found: Vec<Stale> = bank
         .graph
         .nodes()
         .filter_map(|node| {
             let cited = references(bank.pages.get(&node.id)?);
-            let files: Vec<String> = changed
+            let files: Vec<String> = changed(&node.id)
                 .iter()
                 .filter(|file| cited.touched_by(file))
                 .cloned()

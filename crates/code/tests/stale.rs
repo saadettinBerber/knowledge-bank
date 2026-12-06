@@ -20,7 +20,7 @@ fn changed(files: &[&str]) -> Vec<String> {
 fn nodes_citing_a_changed_file_folder_or_test_are_stale_and_their_dependents_listed() {
     let files = changed(&["README.md", "src/sensor/reader.rs", "tests/ReportTest.kt"]);
     assert_eq!(
-        stale(&fixture(), &files),
+        stale(&fixture(), |_| &files),
         [
             Stale {
                 id: "station/daily-report".into(),
@@ -41,7 +41,7 @@ fn nodes_citing_a_changed_file_folder_or_test_are_stale_and_their_dependents_lis
 #[test]
 fn a_file_nobody_cites_makes_nothing_stale() {
     let files = changed(&["README.md", "src/sensors.rs", "tests/DailyReportTest.kt"]);
-    assert!(stale(&fixture(), &files).is_empty());
+    assert!(stale(&fixture(), |_| &files).is_empty());
 }
 
 #[test]
