@@ -19,27 +19,41 @@ pub struct CodeSource<'a> {
 /// The source a page is read against: the nearest `overview` above it, else the bank's `index`
 /// page; `None` when neither names a repository.
 pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
-    let nearest = bank
-        .enclosing_overviews(id)
-        .into_iter()
-        .next()
-        .and_then(|overview| bank.pages.get(overview).map(|page| (overview, page)));
-    let index = bank.pages.get(INDEX);
-
-    let (repo, repo_named_by) = nearest
-        .and_then(|(overview, page)| page_field(page, REPOSITORY).map(|repo| (repo, overview)))
-        .or_else(|| {
-            index.and_then(|page| page_field(page, REPOSITORY).map(|repo| (repo, INDEX)))
-        })?;
-    let commit = nearest
-        .and_then(|(_, page)| page_field(page, COMMIT))
-        .or_else(|| index.and_then(|page| page_field(page, COMMIT)));
+    let nearest = nearest_page(bank, id);
+    let index = index_page(bank);
+    let (repo, repo_named_by) = named_field(nearest, index, REPOSITORY)?;
+    let commit = named_field(nearest, index, COMMIT).map(|(commit, _)| commit);
 
     Some(CodeSource {
         repo: expand_home(repo),
         commit,
         repo_named_by,
     })
+}
+
+/// The nearest enclosing `overview` page with its canonical id.
+fn nearest_page<'a>(bank: &'a Bank, id: &str) -> Option<(&'a str, &'a Page)> {
+    bank.enclosing_overviews(id)
+        .into_iter()
+        .next()
+        .and_then(|overview| bank.pages.get(overview).map(|page| (overview, page)))
+}
+
+fn index_page(bank: &Bank) -> Option<(&str, &Page)> {
+    bank.pages
+        .get_key_value(INDEX)
+        .map(|(id, page)| (id.as_str(), page))
+}
+
+/// The field's value and the id of the page that names it; the nearest page wins over the index.
+fn named_field<'a>(
+    nearest: Option<(&'a str, &'a Page)>,
+    index: Option<(&'a str, &'a Page)>,
+    key: &str,
+) -> Option<(&'a str, &'a str)> {
+    nearest
+        .and_then(|(id, page)| page_field(page, key).map(|value| (value, id)))
+        .or_else(|| index.and_then(|(id, page)| page_field(page, key).map(|value| (value, id))))
 }
 
 fn page_field<'a>(page: &'a Page, key: &str) -> Option<&'a str> {
