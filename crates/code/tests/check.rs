@@ -1,6 +1,6 @@
 use knowledge_code::{check::warnings_by_repository, git::GitError, source::sources};
 use knowledge_markdown::{Bank, read};
-use std::{collections::BTreeSet, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 const REPORT: &str = "station/daily-report";
 
@@ -20,6 +20,27 @@ fn bank(name: &str) -> Bank {
 
 fn files(paths: &[&str]) -> BTreeSet<String> {
     paths.iter().map(|path| path.to_string()).collect()
+}
+
+fn bank_with_newline_page() -> Bank {
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_page(
+        dir.path(),
+        "index.md",
+        "---\nx-repo: nowhere/repo\nx-commit: \"1111111\"\n---\n",
+    );
+    write_page(
+        dir.path(),
+        "a\nb.md",
+        "---\nx-paths: [src/missing.rs]\n---\n",
+    );
+    read(dir.path()).expect("valid bank")
+}
+
+fn write_page(dir: &Path, file: &str, text: &str) {
+    let path = dir.join(file);
+    fs::create_dir_all(path.parent().expect("file has a folder")).expect("create folder");
+    fs::write(path, text).expect("write file");
 }
 
 fn tracked_in_fleet(
@@ -100,6 +121,19 @@ fn a_cited_folder_is_present_while_a_file_is_inside_it() {
 fn a_cited_test_class_the_repository_no_longer_has_is_reported() {
     let found = warnings_by_repository(&fixture(), |_| Ok(files(&PRESENT[..4])));
     assert_eq!(found, [format!("uyarı: {REPORT}: test yok: ArchiveTest")]);
+}
+
+#[test]
+fn control_characters_are_escaped_in_a_warning() {
+    let found = warnings_by_repository(&bank_with_newline_page(), |_| Ok(BTreeSet::new()));
+
+    assert_eq!(found.len(), 1);
+    let warning = &found[0];
+    assert!(!warning.contains('\n'), "{warning}");
+    assert!(
+        warning.contains(r"a\nb: yol yok: src/missing.rs"),
+        "{warning}"
+    );
 }
 
 #[test]

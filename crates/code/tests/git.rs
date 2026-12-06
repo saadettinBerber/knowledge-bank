@@ -122,6 +122,47 @@ fn an_index_repository_without_typed_pages_is_not_an_error() {
     assert!(changed.values().all(|files| files.is_empty()));
 }
 
+#[test]
+fn a_page_with_a_repository_and_no_commit_names_the_page_that_named_the_repository() {
+    let bank = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fleet"))
+        .expect("valid fixture");
+
+    let error = changed_files_by_page(&bank).expect_err("half/overview names no commit");
+
+    assert!(matches!(
+        &error,
+        GitError::NoCommit { repo_named_by } if repo_named_by.as_str() == "half/overview"
+    ));
+    let message = error.to_string();
+    assert!(message.contains("half/overview"), "{message}");
+    assert!(message.contains("quoted text"), "{message}");
+    assert!(message.contains("bare number reads as absent"), "{message}");
+}
+
+#[test]
+fn a_missing_repository_message_says_where_to_write_it() {
+    let bank = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bare"))
+        .expect("valid fixture");
+
+    let error = changed_files_by_page(&bank).expect_err("no page names a repository");
+
+    let message = error.to_string();
+    assert!(message.contains("index.md"), "{message}");
+    assert!(message.contains("overview.md"), "{message}");
+}
+
+#[test]
+fn control_characters_are_escaped_in_an_error_message() {
+    let error = GitError::NoCommit {
+        repo_named_by: "a\nb".into(),
+    };
+
+    let message = error.to_string();
+
+    assert!(!message.contains('\n'), "{message}");
+    assert!(message.contains(r"a\nb"), "{message}");
+}
+
 struct Repository {
     path: PathBuf,
     checked: String,
