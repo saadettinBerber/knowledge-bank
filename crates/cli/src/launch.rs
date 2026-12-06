@@ -51,7 +51,8 @@ pub enum Query {
 pub enum Action {
     Ask(Query),
     Render,
-    /// Compare the bank with the code that changed since its `x-commit`; needs git.
+    /// Compare each node with the code that changed in the repository its page is read against,
+    /// since the `x-commit` it is checked against; needs git.
     Stale(usize),
 }
 
@@ -60,11 +61,32 @@ pub fn wants_json(arguments: &[OsString]) -> bool {
     arguments.iter().any(|argument| argument == JSON_FLAG)
 }
 
+/// The format the arguments ask for; a usage error is reported in the same format.
+pub fn requested_format(arguments: &[OsString]) -> AnswerFormat {
+    if wants_json(arguments) {
+        return AnswerFormat::Json;
+    }
+    AnswerFormat::Text
+}
+
 /// `json` asks for JSON on stdout instead of text lines.
 #[derive(Debug, PartialEq)]
 pub struct Launch {
     pub command: Command,
     pub json: bool,
+}
+
+/// How a command writes its answer: plain text or `--json`.
+#[derive(Clone, Copy)]
+pub enum AnswerFormat {
+    Text,
+    Json,
+}
+
+impl AnswerFormat {
+    pub fn is_json(self) -> bool {
+        matches!(self, Self::Json)
+    }
 }
 
 /// `kb tools [command]` describes the commands and needs no bank, so `tools` is not a bank name.
@@ -106,6 +128,13 @@ impl Launch {
             _ => return Err(LaunchError::Usage("expected a bank and a command".into())),
         };
         Ok(Self { command, json })
+    }
+
+    pub fn answer_format(&self) -> AnswerFormat {
+        if self.json {
+            return AnswerFormat::Json;
+        }
+        AnswerFormat::Text
     }
 }
 

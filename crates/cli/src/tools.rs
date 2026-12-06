@@ -136,7 +136,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "stale",
-        description: "Nodes that may no longer match the code: they cite (x-paths file or folder, or an XxxTest name) a file that changed in the bank's x-repo since its x-commit (cause \"changed\", detail lists the files), then the nodes that directly depend on them (cause \"depends-on\"). Only committed changes count. The first 20 rows unless a count is given; `omitted` says how many were left out.",
+        description: "Nodes that may no longer match the code: they cite (x-paths file or folder, or an XxxTest name) a file that changed in the repository the page is read against, since the x-commit it is checked against (cause \"changed\", detail lists the files), then the nodes that directly depend on them, in any subsystem (cause \"depends-on\"). A page is read against the nearest `type: Subsystem` overview above it and falls back to index.md; a subsystem that names x-repo must name x-commit. Only committed changes count. The first 20 rows unless a count is given; `omitted` says how many were left out.",
         arguments: &[Argument {
             name: "count",
             description: "How many rows to return; 20 when left out.",
@@ -149,7 +149,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "render",
-        description: "Regenerates the bank's html/ folder (Notion-style pages and an offline graph) in the view named by x-view in the bank's index.md: software-concerns (the default) or principles. Writes files; warnings about stale code paths go to stderr.",
+        description: "Regenerates the bank's html/ folder (Notion-style pages and an offline graph) in the view named by x-view in the bank's index.md: software-concerns (the default) or principles. Writes files; warnings about code paths missing from the repository each page is read against go to stderr.",
         arguments: &[],
         output: Output::Summary,
     },

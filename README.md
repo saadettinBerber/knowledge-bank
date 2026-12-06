@@ -50,6 +50,8 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
 - **Okunmayanlar:** Gizli klasörler (ör. `.drafts`) ve kökteki `html/`. `render` çıktısını `html/` klasörüne yazar.
 - **Görünüm:** `render` bankayı `index.md` frontmatter'ındaki `x-view` ile çizer: `software-concerns` (yazılmazsa bu) ya da `principles`. Bilinmeyen bir değer hatadır.
 - **Kod bağlantısı:** `index.md` frontmatter'ında `x-repo` (kod deposunun kökü) ve `x-commit` (sayfaların doğrulandığı commit, tırnak içinde) varsa `stale` çalışır. Düğümler kodu `x-paths` listesiyle ve metindeki `` `XxxTest` `` adlarıyla gösterir.
+- **Alt sistemin deposu:** Bir alt sistemin `overview.md` dosyası (`type: Subsystem`) kendi `x-repo`, `x-branch` ve `x-commit` değerlerini taşıyabilir; altındaki her düğüm o depoya göre denetlenir, `x-paths` yolları o deponun köküne göredir. `x-repo` yazan alt sistem `x-commit` da yazmalıdır (tırnak içinde), yoksa `no_commit` hatası verilir ve yarım yapılandırılmış alt sistem bankanın bütün `stale`'ini durdurur. `x-branch` yalnız bilgidir: `kb` onu bir karar için okumaz ve `render` alt sistem sayfasında kaynak kutusu göstermez (kutu yalnız `index.md`'de çıkar).
+- **Hangi sayfa hangi depoyu kullanır:** En yakın `type: Subsystem` `overview` geçerlidir; `Area` gibi başka bir `overview`'ın alanları ve kök `overview.md` yok sayılır. `x-repo` yazmayan alt sistem `index.md`'nin deposunu ve commit'ini kullanır, yalnız `x-commit` yazan alt sistem `index.md`'nin deposunu kendi commit'iyle denetler. İç alt sistem dıştakinden alan devralmaz; hiçbir alt sistemde olmayan sayfa `index.md`'yi kullanır. Aynı depoyu iki farklı yazımla gösteren banka iki ayrı depo sayar. Hata iletileri değişti, hata kodları aynı.
 
 ## Komutlar
 
@@ -63,7 +65,7 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
 | `kb <banka> dependents <kimlik>` | Düğüme dayananlar, yani değişince etkilenenler. |
 | `kb <banka> children <kimlik>` | Klasör ağacında düğümün altındakiler. |
 | `kb <banka> missing` | İlişkilerde adı geçen ama yazılmamış düğümler. |
-| `kb <banka> stale [sayı]` | `x-commit`'ten bu yana kodu değişen düğümler ve onlara dayananlar. |
+| `kb <banka> stale [sayı]` | Kendi deposunda `x-commit`'inden bu yana kodu değişen düğümler ve hangi alt sistemde olurlarsa olsunlar onlara dayananlar. |
 | `kb <banka> render` | Notion stilinde sayfaları ve internetsiz grafiği (`html/graph.html`) yeniden üretir. |
 
 - **JSON:** Her komuta `--json` eklenebilir. `kb tools`, komutları MCP araç tanımı biçiminde verir.
