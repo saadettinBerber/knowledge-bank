@@ -25,7 +25,7 @@ pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
     let subsystem = nearest_subsystem(bank, id);
     let index = index_page(bank);
     let (repo, repo_named_by) = named_field(subsystem, index, REPOSITORY)?;
-    let commit = named_field(subsystem, index, COMMIT).map(|(commit, _)| commit);
+    let commit = commit_for(subsystem, index);
 
     Some(CodeSource {
         repo: expand_home(repo),
@@ -61,6 +61,21 @@ fn named_field<'a>(
     subsystem
         .and_then(|(id, page)| page_field(page, key).map(|value| (value, id)))
         .or_else(|| index.and_then(|(id, page)| page_field(page, key).map(|value| (value, id))))
+}
+
+/// The subsystem's own commit when it names a repository; otherwise its commit, then the index's.
+fn commit_for<'a>(
+    subsystem: Option<(&str, &'a Page)>,
+    index: Option<(&str, &'a Page)>,
+) -> Option<&'a str> {
+    let names_own_repository = subsystem.and_then(|(_, page)| page_field(page, REPOSITORY));
+    let own_commit = subsystem.and_then(|(_, page)| page_field(page, COMMIT));
+
+    match (names_own_repository, own_commit) {
+        (Some(_), commit) => commit,
+        (None, Some(commit)) => Some(commit),
+        (None, None) => index.and_then(|(_, page)| page_field(page, COMMIT)),
+    }
 }
 
 fn page_field<'a>(page: &'a Page, key: &str) -> Option<&'a str> {
