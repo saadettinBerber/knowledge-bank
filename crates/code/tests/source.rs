@@ -119,6 +119,66 @@ fn a_subsystem_that_names_nothing_does_not_inherit_the_subsystem_around_it() {
 }
 
 #[test]
+fn a_subsystem_naming_a_repository_without_a_commit_has_no_commit() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "half/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/half"),
+        "repo {:?} should end with nowhere/half",
+        source.repo
+    );
+    assert_eq!(source.commit, None);
+    assert_eq!(source.repo_named_by, "half/overview");
+}
+
+#[test]
+fn a_subsystem_naming_only_a_commit_checks_the_index_repository_at_that_commit() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "late/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/fleet"),
+        "repo {:?} should end with nowhere/fleet",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("ccccccc"));
+    assert_eq!(source.repo_named_by, "index");
+}
+
+#[test]
+fn a_blank_x_repo_counts_as_not_written() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "emptyrepo/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/fleet"),
+        "repo {:?} should end with nowhere/fleet",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("ddddddd"));
+    assert_eq!(source.repo_named_by, "index");
+}
+
+#[test]
+fn a_non_text_x_commit_counts_as_not_written() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "numeric/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/numeric"),
+        "repo {:?} should end with nowhere/numeric",
+        source.repo
+    );
+    assert_eq!(source.commit, None);
+    assert_eq!(source.repo_named_by, "numeric/overview");
+}
+
+#[test]
 fn a_bank_that_names_no_repository_anywhere_has_no_source() {
     let bank = fixture("bare");
 
