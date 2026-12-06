@@ -7,6 +7,11 @@ fn fixture() -> Bank {
         .expect("valid fixture")
 }
 
+fn fleet() -> Bank {
+    read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fleet"))
+        .expect("valid fixture")
+}
+
 fn changed(files: &[&str]) -> Vec<String> {
     files.iter().map(|file| file.to_string()).collect()
 }
@@ -37,4 +42,51 @@ fn nodes_citing_a_changed_file_folder_or_test_are_stale_and_their_dependents_lis
 fn a_file_nobody_cites_makes_nothing_stale() {
     let files = changed(&["README.md", "src/sensors.rs", "tests/DailyReportTest.kt"]);
     assert!(stale(&fixture(), &files).is_empty());
+}
+
+#[test]
+fn a_node_is_stale_only_for_files_changed_in_its_own_repository() {
+    let (changed_nodes, _) = by_cause(stale_in_alpha_flow());
+
+    assert_eq!(changed_nodes, [changed_alpha_flow()]);
+}
+
+#[test]
+fn a_dependent_of_a_stale_node_is_listed_whatever_its_subsystem() {
+    let (_, dependents) = by_cause(stale_in_alpha_flow());
+
+    assert_eq!(dependents, [depends_on_alpha_flow()]);
+}
+
+fn stale_in_alpha_flow() -> Vec<Stale> {
+    let bank = fleet();
+    let files = changed(&["src/flow.rs"]);
+
+    stale(&bank, |id| {
+        if id == "alpha/flow" {
+            files.as_slice()
+        } else {
+            &[]
+        }
+    })
+}
+
+fn by_cause(found: Vec<Stale>) -> (Vec<Stale>, Vec<Stale>) {
+    found
+        .into_iter()
+        .partition(|stale| matches!(stale.cause, Cause::Changed(_)))
+}
+
+fn changed_alpha_flow() -> Stale {
+    Stale {
+        id: "alpha/flow".into(),
+        cause: Cause::Changed(changed(&["src/flow.rs"])),
+    }
+}
+
+fn depends_on_alpha_flow() -> Stale {
+    Stale {
+        id: "legacy/note".into(),
+        cause: Cause::DependsOn(changed(&["alpha/flow"])),
+    }
 }
