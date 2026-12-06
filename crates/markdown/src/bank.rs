@@ -103,21 +103,21 @@ impl Bank {
         tree_parent(id, |parent| self.graph.node(parent).is_some())
     }
 
-    /// The `overview` pages from a page's own folder up to the root, nearest first; the root is never listed.
+    /// The `overview` pages from a page's own folder up to the root, nearest first.
+    ///
+    /// [`Bank::tree_parent`] stops at the first folder without an `overview`; this walk skips it and
+    /// continues, and it never lists the root `overview`.
     pub fn enclosing_overviews(&self, id: &str) -> Vec<&str> {
-        let folder = id.rsplit_once('/').map_or("", |(folder, _)| folder);
-        let mut folders = Vec::new();
-        let mut folder = Some(folder);
-        while let Some(current) = folder {
-            folders.push(current);
-            folder = current.rsplit_once('/').map(|(above, _)| above);
-        }
-        folders
-            .into_iter()
-            .filter(|folder| !folder.is_empty())
-            .filter_map(|folder| self.pages.get_key_value(&format!("{folder}/{OVERVIEW}")))
-            .map(|(overview, _)| overview.as_str())
+        let (folder, _) = split_page(id);
+        folders_upward(folder)
+            .filter_map(|folder| self.overview_in(folder))
             .collect()
+    }
+
+    fn overview_in(&self, folder: &str) -> Option<&str> {
+        self.pages
+            .get_key_value(&overview_id(folder))
+            .map(|(overview, _)| overview.as_str())
     }
 }
 
@@ -182,19 +182,40 @@ fn title(
         .into()
 }
 
+/// A page id as its folder and its file name.
+fn split_page(id: &str) -> (&str, &str) {
+    id.rsplit_once('/').unwrap_or(("", id))
+}
+
+/// The folder and its parents, nearest first; the root folder is not included.
+fn folders_upward(folder: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(folder), |folder| folder_above(folder))
+        .filter(|folder| !folder.is_empty())
+}
+
+/// `a/b` sits in `a`; the root folder sits in nothing.
+fn folder_above(folder: &str) -> Option<&str> {
+    folder.rsplit_once('/').map(|(above, _)| above)
+}
+
+/// The `overview` of a folder; the root folder's `overview` sits at the bank root.
+fn overview_id(folder: &str) -> String {
+    if folder.is_empty() {
+        return OVERVIEW.to_string();
+    }
+    format!("{folder}/{OVERVIEW}")
+}
+
+/// The folder whose `overview` a page belongs to: an `overview`'s parent folder, else its own folder.
+fn parent_folder(id: &str) -> &str {
+    let (folder, name) = split_page(id);
+    let above = folder_above(folder).unwrap_or("");
+    if name == OVERVIEW { above } else { folder }
+}
+
 /// `a/b/leaf` belongs to `a/b/overview`, and `a/b/overview` to `a/overview`.
 fn tree_parent(id: &str, is_concept: impl Fn(&str) -> bool) -> Option<NodeId> {
-    let (folder, name) = id.rsplit_once('/').unwrap_or(("", id));
-    let base = if name == OVERVIEW {
-        folder.rsplit_once('/').map_or("", |(above, _)| above)
-    } else {
-        folder
-    };
-    let parent = if base.is_empty() {
-        OVERVIEW.to_string()
-    } else {
-        format!("{base}/{OVERVIEW}")
-    };
+    let parent = overview_id(parent_folder(id));
     (parent != id && is_concept(&parent)).then_some(parent)
 }
 
