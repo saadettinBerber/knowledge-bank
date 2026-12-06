@@ -51,7 +51,8 @@ pub enum Query {
 pub enum Action {
     Ask(Query),
     Render,
-    /// Compare the bank with the code that changed since its `x-commit`; needs git.
+    /// Compare each page with the code that changed in its own repository since its `x-commit`;
+    /// needs git.
     Stale(usize),
 }
 

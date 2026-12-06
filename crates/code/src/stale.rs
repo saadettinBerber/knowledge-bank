@@ -17,8 +17,8 @@ pub struct Stale {
     pub cause: Cause,
 }
 
-/// Nodes citing a file changed in their own repository (sorted by id), then the nodes that
-/// directly depend on them.
+/// Nodes citing a file that changed in the repository they are read against (sorted by id), then
+/// the nodes that directly depend on them.
 pub fn stale<'c>(bank: &Bank, changed: impl Fn(&str) -> &'c [String]) -> Vec<Stale> {
     let mut found = directly_stale(bank, &changed);
     let touched = touched_ids(&found);
