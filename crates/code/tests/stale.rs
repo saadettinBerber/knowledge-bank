@@ -45,7 +45,7 @@ fn a_file_nobody_cites_makes_nothing_stale() {
 }
 
 #[test]
-fn a_node_is_stale_only_for_files_changed_in_its_own_repository() {
+fn a_node_is_stale_only_for_the_files_the_changed_lookup_gives_it() {
     let (changed_nodes, _) = split_by_cause(stale_when_alpha_flow_changed());
 
     assert_eq!(changed_nodes, [changed_alpha_flow()]);

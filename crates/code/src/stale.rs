@@ -35,16 +35,16 @@ fn directly_stale<'c>(bank: &Bank, changed: &impl Fn(&str) -> &'c [String]) -> V
 
 fn stale_node<'c>(bank: &Bank, changed: &impl Fn(&str) -> &'c [String], id: &str) -> Option<Stale> {
     let cited = references(bank.pages.get(id)?);
-    let files = changed_files(changed(id), &cited);
-    changed_stale(id, files)
+    let files = cited_changed_files(changed(id), &cited);
+    stale_if_any_changed(id, files)
 }
 
-fn changed_files(files: &[String], cited: &References<'_>) -> Vec<String> {
+fn cited_changed_files(files: &[String], cited: &References<'_>) -> Vec<String> {
     let cited_files = files.iter().filter(|file| cited.touched_by(file));
     cited_files.cloned().collect()
 }
 
-fn changed_stale(id: &str, files: Vec<String>) -> Option<Stale> {
+fn stale_if_any_changed(id: &str, files: Vec<String>) -> Option<Stale> {
     (!files.is_empty()).then(|| Stale {
         id: id.to_string(),
         cause: Cause::Changed(files),

@@ -73,17 +73,17 @@ fn warnings(pages: &[(&str, &Page)], files: &BTreeSet<String>) -> Vec<String> {
 
 fn missing_code(id: &str, page: &Page, tracked: &Tracked<'_>) -> Vec<String> {
     let cited = references(page);
-    let paths = missing_paths(id, &cited.paths, tracked);
-    let tests = missing_tests(id, &cited.tests, tracked);
-    [paths, tests].concat()
+    let path_warnings = missing_path_warnings(id, &cited.paths, tracked);
+    let test_warnings = missing_test_warnings(id, &cited.tests, tracked);
+    [path_warnings, test_warnings].concat()
 }
 
-fn missing_paths(id: &str, paths: &[&str], tracked: &Tracked<'_>) -> Vec<String> {
+fn missing_path_warnings(id: &str, paths: &[&str], tracked: &Tracked<'_>) -> Vec<String> {
     let missing = paths.iter().filter(|path| !tracked.contains(path));
     missing.map(|path| warning(id, "yol yok", path)).collect()
 }
 
-fn missing_tests(id: &str, tests: &BTreeSet<&str>, tracked: &Tracked<'_>) -> Vec<String> {
+fn missing_test_warnings(id: &str, tests: &BTreeSet<&str>, tracked: &Tracked<'_>) -> Vec<String> {
     let missing = tests.iter().filter(|test| !tracked.has_test(test));
     missing.map(|test| warning(id, "test yok", test)).collect()
 }
