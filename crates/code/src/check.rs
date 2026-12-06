@@ -21,25 +21,37 @@ pub fn warnings_by_repository(
     bank: &Bank,
     tracked: impl Fn(&Path) -> Result<BTreeSet<String>, GitError>,
 ) -> Vec<String> {
-    let mut pages_by_repository: BTreeMap<PathBuf, Vec<(&str, &Page)>> = BTreeMap::new();
+    let repositories = pages_by_repository(bank);
+
+    repositories
+        .iter()
+        .flat_map(|(repo, pages)| warnings_for_repository(repo, pages, &tracked))
+        .collect()
+}
+
+fn pages_by_repository(bank: &Bank) -> BTreeMap<PathBuf, Vec<(&str, &Page)>> {
+    let mut repositories: BTreeMap<PathBuf, Vec<(&str, &Page)>> = BTreeMap::new();
     for (id, source) in sources(bank) {
-        pages_by_repository
+        repositories
             .entry(source.repo)
             .or_default()
             .push((id, &bank.pages[id]));
     }
+    repositories
+}
 
-    let mut found = Vec::new();
-    for (repo, pages) in &pages_by_repository {
-        match tracked(repo) {
-            Ok(files) => found.extend(warnings(pages, &files)),
-            Err(_) => found.push(format!(
-                "uyarı: {} okunamadı, kod yolları denetlenmedi",
-                repo.display()
-            )),
-        }
+fn warnings_for_repository(
+    repo: &Path,
+    pages: &[(&str, &Page)],
+    tracked: &impl Fn(&Path) -> Result<BTreeSet<String>, GitError>,
+) -> Vec<String> {
+    match tracked(repo) {
+        Ok(files) => warnings(pages, &files),
+        Err(_) => vec![format!(
+            "uyarı: {} okunamadı, kod yolları denetlenmedi",
+            repo.display()
+        )],
     }
-    found
 }
 
 /// The pure part of `check`: `pages` are read against one repository, `files` are its tracked files.

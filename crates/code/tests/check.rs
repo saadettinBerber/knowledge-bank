@@ -48,6 +48,30 @@ const PRESENT: [&str; 5] = [
     "tests/ArchiveTest.kt",
 ];
 
+const FLEET_PAGE_IDS: [&str; 21] = [
+    "alpha/deep/leaf",
+    "alpha/deep/overview",
+    "alpha/flow",
+    "alpha/inner/note",
+    "alpha/inner/overview",
+    "alpha/overview",
+    "beta/flow",
+    "beta/overview",
+    "emptyrepo/note",
+    "emptyrepo/overview",
+    "half/note",
+    "half/overview",
+    "index",
+    "late/note",
+    "late/overview",
+    "legacy/draft",
+    "legacy/note",
+    "legacy/overview",
+    "log",
+    "numeric/note",
+    "numeric/overview",
+];
+
 #[test]
 fn nothing_is_reported_while_every_cited_path_and_test_exists() {
     let found = warnings_by_repository(&fixture(), |_| Ok(files(&PRESENT)));
@@ -128,31 +152,6 @@ fn sources_lists_every_page_with_a_repository_in_id_order() {
 
     let ids: Vec<&str> = sources(&fleet).map(|(id, _)| id).collect();
 
-    assert_eq!(
-        ids,
-        [
-            "alpha/deep/leaf",
-            "alpha/deep/overview",
-            "alpha/flow",
-            "alpha/inner/note",
-            "alpha/inner/overview",
-            "alpha/overview",
-            "beta/flow",
-            "beta/overview",
-            "emptyrepo/note",
-            "emptyrepo/overview",
-            "half/note",
-            "half/overview",
-            "index",
-            "late/note",
-            "late/overview",
-            "legacy/draft",
-            "legacy/note",
-            "legacy/overview",
-            "log",
-            "numeric/note",
-            "numeric/overview",
-        ]
-    );
+    assert_eq!(ids, FLEET_PAGE_IDS);
     assert_eq!(sources(&bank("bare")).count(), 0);
 }
