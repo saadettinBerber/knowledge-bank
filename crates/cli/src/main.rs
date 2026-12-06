@@ -6,7 +6,7 @@ use knowledge_cli::{
 };
 use knowledge_code::{
     check::check,
-    git::{GitError, changed_since, checked_commit, repository},
+    git::{GitError, changed_files_by_page},
     stale::stale,
 };
 use knowledge_markdown::Bank;
@@ -152,15 +152,12 @@ fn not_found(error: QueryError) -> Failure {
 }
 
 fn list_stale(bank: &Bank, count: usize, format: AnswerFormat) -> Result<String, Failure> {
-    let changed = changes_since_bank_commit(bank)?;
-    let found = stale_answer(stale(bank, |_| &changed), count);
+    let changed = changed_files_by_page(bank)?;
+    let found = stale_answer(
+        stale(bank, |id| changed.get(id).map_or(&[], |files| &files[..])),
+        count,
+    );
     Ok(print(&found, format.is_json()))
-}
-
-fn changes_since_bank_commit(bank: &Bank) -> Result<Vec<String>, Failure> {
-    let repo = repository(bank).ok_or(GitError::NoRepository)?;
-    let commit = checked_commit(bank).ok_or(GitError::NoCommit)?;
-    changed_since(&repo, commit).map_err(Into::into)
 }
 
 fn render(bank: &Bank, dir: &Path, format: AnswerFormat) -> Result<String, Failure> {

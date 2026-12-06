@@ -1,15 +1,16 @@
 //! The only place that runs git; everything else works on plain file lists.
-use crate::source::expand_home;
+use crate::source::{CodeSource, sources};
 use knowledge_markdown::Bank;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     error::Error,
     fmt,
     path::{Path, PathBuf},
     process::Command,
+    rc::Rc,
 };
 
-const INDEX: &str = "index";
+type Pin<'a> = (PathBuf, &'a str);
 
 #[derive(Debug)]
 pub enum GitError {
@@ -32,14 +33,11 @@ impl fmt::Display for GitError {
 
 impl Error for GitError {}
 
-/// `x-repo` of the bank's index page, with `~/` expanded; `None` when the bank cites no code.
-pub fn repository(bank: &Bank) -> Option<PathBuf> {
-    index_field(bank, "x-repo").map(expand_home)
-}
-
-/// `x-commit` of the bank's index page: the commit the pages were last checked against.
-pub fn checked_commit(bank: &Bank) -> Option<&str> {
-    index_field(bank, "x-commit")
+/// Changed files of every page that has a source, by page id; pages sharing a repository and
+/// commit share one answer.
+pub fn changed_files_by_page(bank: &Bank) -> Result<BTreeMap<String, Rc<[String]>>, GitError> {
+    let pages = pages_with_pin(bank)?;
+    changes_by_page(pages)
 }
 
 pub fn tracked_files(repo: &Path) -> Result<BTreeSet<String>, GitError> {
@@ -54,6 +52,44 @@ pub fn changed_since(repo: &Path, commit: &str) -> Result<Vec<String>, GitError>
         &["diff", "--name-only", "--no-renames", commit, "HEAD", "--"],
     )
     .map(|out| out.lines().map(Into::into).collect())
+}
+
+fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError> {
+    let pages: Vec<(String, CodeSource<'a>)> = sources(bank)
+        .map(|(id, source)| (id.to_string(), source))
+        .collect();
+    if pages.is_empty() {
+        return Err(GitError::NoRepository);
+    }
+    pages.into_iter().map(pinned).collect()
+}
+
+fn pinned<'a>((id, source): (String, CodeSource<'a>)) -> Result<(String, Pin<'a>), GitError> {
+    let commit = source.commit.ok_or(GitError::NoCommit)?;
+    Ok((id, (source.repo, commit)))
+}
+
+fn changes_by_page(
+    pages: Vec<(String, Pin<'_>)>,
+) -> Result<BTreeMap<String, Rc<[String]>>, GitError> {
+    let mut changed_by_page = BTreeMap::new();
+    let mut asked = BTreeMap::new();
+    for (id, pin) in pages {
+        changed_by_page.insert(id, changed_by_pair(&pin, &mut asked)?);
+    }
+    Ok(changed_by_page)
+}
+
+fn changed_by_pair<'a>(
+    pin: &Pin<'a>,
+    asked: &mut BTreeMap<Pin<'a>, Rc<[String]>>,
+) -> Result<Rc<[String]>, GitError> {
+    if let Some(changed) = asked.get(pin) {
+        return Ok(Rc::clone(changed));
+    }
+    let changed: Rc<[String]> = Rc::from(changed_since(&pin.0, pin.1)?);
+    asked.insert(pin.clone(), Rc::clone(&changed));
+    Ok(changed)
 }
 
 fn git(repo: &Path, arguments: &[&str]) -> Result<String, GitError> {
@@ -71,12 +107,4 @@ fn git(repo: &Path, arguments: &[&str]) -> Result<String, GitError> {
         return Err(failed(String::from_utf8_lossy(&done.stderr).trim().into()));
     }
     Ok(String::from_utf8_lossy(&done.stdout).into_owned())
-}
-
-fn index_field<'a>(bank: &'a Bank, key: &str) -> Option<&'a str> {
-    bank.pages
-        .get(INDEX)
-        .and_then(|index| index.front.get(key))
-        .and_then(|value| value.as_str())
-        .filter(|value| !value.is_empty())
 }
