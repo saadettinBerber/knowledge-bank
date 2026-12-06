@@ -1,0 +1,84 @@
+use knowledge_code::source::{CodeSource, source_of};
+use knowledge_markdown::{Bank, read};
+use std::path::Path;
+
+fn fixture(name: &str) -> Bank {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    read(&root).expect("valid fixture")
+}
+
+fn source_of_page<'a>(bank: &'a Bank, id: &str) -> CodeSource<'a> {
+    source_of(bank, id).unwrap_or_else(|| panic!("{id} has a source"))
+}
+
+#[test]
+fn a_page_is_read_against_the_repository_and_commit_of_the_overview_above_it() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "alpha/flow");
+
+    assert!(
+        source.repo.ends_with("nowhere/alpha"),
+        "repo {:?} should end with nowhere/alpha",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("aaaaaaa"));
+    assert_eq!(source.repo_named_by, "alpha/overview");
+}
+
+#[test]
+fn an_overview_belongs_to_its_own_folder() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "alpha/overview");
+
+    assert!(
+        source.repo.ends_with("nowhere/alpha"),
+        "repo {:?} should end with nowhere/alpha",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("aaaaaaa"));
+    assert_eq!(source.repo_named_by, "alpha/overview");
+}
+
+#[test]
+fn a_page_whose_overview_names_nothing_uses_the_index_values() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "legacy/note");
+
+    assert!(
+        source.repo.ends_with("nowhere/fleet"),
+        "repo {:?} should end with nowhere/fleet",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("1111111"));
+    assert_eq!(source.repo_named_by, "index");
+}
+
+#[test]
+fn a_page_outside_every_folder_uses_the_index_values() {
+    let bank = fixture("fleet");
+
+    let source = source_of_page(&bank, "log");
+
+    assert!(
+        source.repo.ends_with("nowhere/fleet"),
+        "repo {:?} should end with nowhere/fleet",
+        source.repo
+    );
+    assert_eq!(source.commit, Some("1111111"));
+    assert_eq!(source.repo_named_by, "index");
+}
+
+#[test]
+fn a_bank_that_names_no_repository_anywhere_has_no_source() {
+    let bank = fixture("bare");
+
+    assert!(!bank.pages.is_empty(), "bare bank has a page");
+    for id in bank.pages.keys() {
+        assert_eq!(source_of(&bank, id), None, "{id} has no source");
+    }
+}
