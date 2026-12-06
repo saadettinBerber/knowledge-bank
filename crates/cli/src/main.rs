@@ -1,5 +1,7 @@
 use knowledge_cli::{
-    launch::{Action, Command, Launch, LaunchError, Query, bank_dir, wants_json},
+    launch::{
+        Action, AnswerFormat, Command, Launch, LaunchError, Query, bank_dir, requested_format,
+    },
     query::{Answer, QueryError, answer, stale_answer},
     tools::{Tool, definitions},
     view::{UnknownView, View, view_of},
@@ -75,47 +77,39 @@ impl From<LaunchError> for Failure {
     }
 }
 
-/// How a command writes its answer: plain text or `--json`.
-#[derive(Clone, Copy)]
-enum AnswerFormat {
-    Text,
-    Json,
-}
-
-impl AnswerFormat {
-    fn from_launch(launch: &Launch) -> Self {
-        if launch.json { Self::Json } else { Self::Text }
-    }
-
-    fn is_json(self) -> bool {
-        matches!(self, Self::Json)
-    }
-}
-
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
-    let json = wants_json(&arguments);
-    match run(arguments) {
-        Ok(output) => match io::stdout().write_all(output.as_bytes()) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(_) => ExitCode::from(FAILURE_EXIT),
-        },
-        Err(failure) => {
-            if json {
-                let error =
-                    json!({"code": failure.code, "message": failure.message, "hint": failure.hint});
-                eprintln!("{}", json!({ "error": error }));
-            } else {
-                eprintln!("kb: {}", failure.detail);
-            }
-            ExitCode::from(failure.exit)
-        }
+    let format = requested_format(&arguments);
+    run(arguments).map_or_else(|failure| report_failure(failure, format), write_stdout)
+}
+
+fn write_stdout(output: String) -> ExitCode {
+    match io::stdout().write_all(output.as_bytes()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::from(FAILURE_EXIT),
     }
+}
+
+fn report_failure(failure: Failure, format: AnswerFormat) -> ExitCode {
+    eprintln!("{}", failure_line(&failure, format));
+    ExitCode::from(failure.exit)
+}
+
+fn failure_line(failure: &Failure, format: AnswerFormat) -> String {
+    if format.is_json() {
+        return json_failure(failure);
+    }
+    format!("kb: {}", failure.detail)
+}
+
+fn json_failure(failure: &Failure) -> String {
+    let error = json!({"code": failure.code, "message": failure.message, "hint": failure.hint});
+    json!({ "error": error }).to_string()
 }
 
 fn run(arguments: Vec<OsString>) -> Result<String, Failure> {
     let launch = Launch::from_arguments(arguments)?;
-    let format = AnswerFormat::from_launch(&launch);
+    let format = launch.answer_format();
     dispatch(launch.command, format)
 }
 
