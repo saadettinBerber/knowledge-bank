@@ -1,9 +1,11 @@
-//! Resolves which repository and commit a page's cited code is read against.
+//! Resolves the repository and commit a page's cited code is read against: the nearest
+//! `type: Subsystem` overview above it, else the bank's `index` page.
 
 use knowledge_markdown::{Bank, Page};
 use std::{env, path::PathBuf};
 
 const INDEX: &str = "index";
+const TYPE: &str = "type";
 const REPOSITORY: &str = "x-repo";
 const COMMIT: &str = "x-commit";
 const SUBSYSTEM: &str = "Subsystem";
@@ -20,10 +22,10 @@ pub struct CodeSource<'a> {
 /// The source a page is read against: the nearest subsystem `overview` above it, else the bank's
 /// `index` page; `None` when neither names a repository.
 pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
-    let nearest = nearest_subsystem(bank, id);
+    let subsystem = nearest_subsystem(bank, id);
     let index = index_page(bank);
-    let (repo, repo_named_by) = named_field(nearest, index, REPOSITORY)?;
-    let commit = named_field(nearest, index, COMMIT).map(|(commit, _)| commit);
+    let (repo, repo_named_by) = named_field(subsystem, index, REPOSITORY)?;
+    let commit = named_field(subsystem, index, COMMIT).map(|(commit, _)| commit);
 
     Some(CodeSource {
         repo: expand_home(repo),
@@ -37,8 +39,11 @@ fn nearest_subsystem<'a>(bank: &'a Bank, id: &str) -> Option<(&'a str, &'a Page)
     bank.enclosing_overviews(id)
         .into_iter()
         .filter_map(|overview| bank.pages.get_key_value(overview))
-        .find(|(_, page)| page_field(page, "type") == Some(SUBSYSTEM))
-        .map(|(id, page)| (id.as_str(), page))
+        .find_map(|(id, page)| is_subsystem(page).then_some((id.as_str(), page)))
+}
+
+fn is_subsystem(page: &Page) -> bool {
+    page_field(page, TYPE) == Some(SUBSYSTEM)
 }
 
 fn index_page(bank: &Bank) -> Option<(&str, &Page)> {
@@ -47,13 +52,13 @@ fn index_page(bank: &Bank) -> Option<(&str, &Page)> {
         .map(|(id, page)| (id.as_str(), page))
 }
 
-/// The field's value and the id of the page that names it; the nearest page wins over the index.
+/// The field's value and the id of the page that names it; the subsystem wins over the index.
 fn named_field<'a>(
-    nearest: Option<(&'a str, &'a Page)>,
+    subsystem: Option<(&'a str, &'a Page)>,
     index: Option<(&'a str, &'a Page)>,
     key: &str,
 ) -> Option<(&'a str, &'a str)> {
-    nearest
+    subsystem
         .and_then(|(id, page)| page_field(page, key).map(|value| (value, id)))
         .or_else(|| index.and_then(|(id, page)| page_field(page, key).map(|value| (value, id))))
 }
