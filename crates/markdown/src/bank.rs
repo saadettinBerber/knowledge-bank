@@ -102,6 +102,23 @@ impl Bank {
     pub fn tree_parent(&self, id: &str) -> Option<NodeId> {
         tree_parent(id, |parent| self.graph.node(parent).is_some())
     }
+
+    /// The `overview` pages from a page's own folder up to the root, nearest first; the root is never listed.
+    pub fn enclosing_overviews(&self, id: &str) -> Vec<&str> {
+        let folder = id.rsplit_once('/').map_or("", |(folder, _)| folder);
+        let mut folders = Vec::new();
+        let mut folder = Some(folder);
+        while let Some(current) = folder {
+            folders.push(current);
+            folder = current.rsplit_once('/').map(|(above, _)| above);
+        }
+        folders
+            .into_iter()
+            .filter(|folder| !folder.is_empty())
+            .filter_map(|folder| self.pages.get_key_value(&format!("{folder}/{OVERVIEW}")))
+            .map(|(overview, _)| overview.as_str())
+            .collect()
+    }
 }
 
 /// Hidden entries, the generated output folder and symlinks inside the bank are skipped.
