@@ -22,8 +22,13 @@ pub struct CodeSource<'a> {
 /// The source a page is read against: the nearest subsystem `overview` above it, else the bank's
 /// `index` page; `None` when neither names a repository.
 pub fn source_of<'a>(bank: &'a Bank, id: &str) -> Option<CodeSource<'a>> {
-    let subsystem = nearest_subsystem(bank, id);
-    let index = index_page(bank);
+    resolve_source(nearest_subsystem(bank, id), index_page(bank))
+}
+
+fn resolve_source<'a>(
+    subsystem: Option<(&'a str, &'a Page)>,
+    index: Option<(&'a str, &'a Page)>,
+) -> Option<CodeSource<'a>> {
     let (repo, repo_named_by) = named_field(subsystem, index, REPOSITORY)?;
     let commit = commit_for(subsystem, index);
 
@@ -68,14 +73,17 @@ fn commit_for<'a>(
     subsystem: Option<(&str, &'a Page)>,
     index: Option<(&str, &'a Page)>,
 ) -> Option<&'a str> {
-    let names_own_repository = subsystem.and_then(|(_, page)| page_field(page, REPOSITORY));
     let own_commit = subsystem.and_then(|(_, page)| page_field(page, COMMIT));
+    let index_commit = index.and_then(|(_, page)| page_field(page, COMMIT));
+    let inherited_commit = index_commit.filter(|_| !names_own_repository(subsystem));
 
-    match (names_own_repository, own_commit) {
-        (Some(_), commit) => commit,
-        (None, Some(commit)) => Some(commit),
-        (None, None) => index.and_then(|(_, page)| page_field(page, COMMIT)),
-    }
+    own_commit.or(inherited_commit)
+}
+
+fn names_own_repository(subsystem: Option<(&str, &Page)>) -> bool {
+    subsystem
+        .and_then(|(_, page)| page_field(page, REPOSITORY))
+        .is_some()
 }
 
 fn page_field<'a>(page: &'a Page, key: &str) -> Option<&'a str> {
