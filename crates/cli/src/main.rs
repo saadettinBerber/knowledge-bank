@@ -12,11 +12,13 @@ use knowledge_code::{
 use knowledge_markdown::Bank;
 use serde_json::json;
 use std::{
+    collections::BTreeMap,
     env,
     ffi::OsString,
     io::{self, Write},
     path::Path,
     process::ExitCode,
+    rc::Rc,
 };
 
 const FAILURE_EXIT: u8 = 1;
@@ -153,11 +155,12 @@ fn not_found(error: QueryError) -> Failure {
 
 fn list_stale(bank: &Bank, count: usize, format: AnswerFormat) -> Result<String, Failure> {
     let changed = changed_files_by_page(bank)?;
-    let found = stale_answer(
-        stale(bank, |id| changed.get(id).map_or(&[], |files| &files[..])),
-        count,
-    );
+    let found = stale_answer(stale(bank, |id| page_changes(&changed, id)), count);
     Ok(print(&found, format.is_json()))
+}
+
+fn page_changes<'a>(changed: &'a BTreeMap<String, Rc<[String]>>, id: &str) -> &'a [String] {
+    changed.get(id).map_or(&[], |files| &files[..])
 }
 
 fn render(bank: &Bank, dir: &Path, format: AnswerFormat) -> Result<String, Failure> {

@@ -10,8 +10,12 @@ use std::{
     rc::Rc,
 };
 
-type Pin<'a> = (PathBuf, &'a str);
-
+/// A repository and the commit its pages are read against.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Pin<'a> {
+    repo: PathBuf,
+    commit: &'a str,
+}
 #[derive(Debug)]
 pub enum GitError {
     NoRepository,
@@ -66,7 +70,11 @@ fn pages_with_pin<'a>(bank: &'a Bank) -> Result<Vec<(String, Pin<'a>)>, GitError
 
 fn pinned<'a>((id, source): (String, CodeSource<'a>)) -> Result<(String, Pin<'a>), GitError> {
     let commit = source.commit.ok_or(GitError::NoCommit)?;
-    Ok((id, (source.repo, commit)))
+    let pin = Pin {
+        repo: source.repo,
+        commit,
+    };
+    Ok((id, pin))
 }
 
 fn changes_by_page(
@@ -84,10 +92,17 @@ fn changed_by_pair<'a>(
     pin: &Pin<'a>,
     asked: &mut BTreeMap<Pin<'a>, Rc<[String]>>,
 ) -> Result<Rc<[String]>, GitError> {
-    if let Some(changed) = asked.get(pin) {
-        return Ok(Rc::clone(changed));
+    match asked.get(pin) {
+        Some(changed) => Ok(Rc::clone(changed)),
+        None => query_pin(pin, asked),
     }
-    let changed: Rc<[String]> = Rc::from(changed_since(&pin.0, pin.1)?);
+}
+
+fn query_pin<'a>(
+    pin: &Pin<'a>,
+    asked: &mut BTreeMap<Pin<'a>, Rc<[String]>>,
+) -> Result<Rc<[String]>, GitError> {
+    let changed: Rc<[String]> = Rc::from(changed_since(&pin.repo, pin.commit)?);
     asked.insert(pin.clone(), Rc::clone(&changed));
     Ok(changed)
 }
