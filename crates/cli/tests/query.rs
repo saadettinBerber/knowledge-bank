@@ -1,3 +1,4 @@
+use serde_json::{Value, json};
 use std::{
     path::Path,
     process::{Command, Output},
@@ -12,6 +13,92 @@ fn kb(arguments: &[&str]) -> Output {
         .env("XDG_DATA_HOME", data_home)
         .output()
         .expect("kb runs")
+}
+
+const CHAPTER: &str = "clean-code/error-handling";
+const MARKDOWN: &str = include_str!("fixtures/knowledge-bank/books/clean-code/error-handling.md");
+
+fn kb_json(arguments: &[&str]) -> Value {
+    let output = kb(arguments);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("stdout is JSON")
+}
+
+#[test]
+fn show_full_prints_the_original_markdown_including_front_matter() {
+    let output = kb(&["books", "show", CHAPTER, "--full"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, MARKDOWN.as_bytes());
+}
+
+#[test]
+fn only_full_json_adds_markdown_to_the_summary() {
+    let mut summary = kb_json(&["books", "show", CHAPTER, "--json"]);
+    assert_eq!(summary["id"], CHAPTER);
+    assert!(summary.get("markdown").is_none());
+
+    let full = kb_json(&["books", "show", "--full", CHAPTER, "--json"]);
+
+    summary["markdown"] = json!(MARKDOWN);
+    assert_eq!(full, summary);
+}
+
+#[test]
+fn show_full_keeps_the_status_of_an_unwritten_target() {
+    let id = "clean-code/functions";
+    let answer = kb_json(&["books", "show", id, "--json", "--full"]);
+
+    assert_eq!(answer, json!({"id": id, "status": "not written yet"}));
+}
+
+#[test]
+fn show_full_only_reads_nodes_of_the_bank() {
+    for id in ["index", "../books/clean-code/error-handling", "nope"] {
+        let output = kb(&["books", "show", id, "--full", "--json"]);
+        assert_eq!(output.status.code(), Some(1), "{id}");
+        assert!(output.stdout.is_empty());
+        let error: Value = serde_json::from_slice(&output.stderr).expect("stderr is JSON");
+        assert_eq!(error["error"]["code"], "not_found");
+    }
+}
+
+#[test]
+fn show_requires_an_id_and_accepts_full_only_once() {
+    for args in [
+        &["books", "show", "--full"][..],
+        &["books", "show", CHAPTER, "--full", "--full"],
+        &["books", "show", CHAPTER, "--typo"],
+        &["books", "children", CHAPTER, "--full"],
+    ] {
+        let output = kb(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("show <id> [--full]"));
+    }
+}
+
+#[test]
+fn tools_describes_the_optional_full_flag_and_markdown_field() {
+    let show = kb_json(&["tools", "show"]);
+
+    assert_eq!(
+        show["command"],
+        json!(["kb", "{bank}", "show", "{id}", "{full}", "--json"])
+    );
+    assert_eq!(show["inputSchema"]["required"], json!(["bank", "id"]));
+    assert_eq!(show["inputSchema"]["properties"]["full"]["const"], "--full");
+    assert_eq!(
+        show["outputSchema"]["properties"]["markdown"]["type"],
+        "string"
+    );
 }
 
 #[test]
