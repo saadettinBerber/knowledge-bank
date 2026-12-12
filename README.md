@@ -61,6 +61,7 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
 | `kb <banka> search "<metin>" [sayı]` | Başlığında, açıklamasında ya da sayfasında metin geçen düğümler; varsayılan 20. |
 | `kb <banka> list [sayı]` | Kimliğe göre sıralı düğümler; varsayılan 20. |
 | `kb <banka> show <kimlik>` | Bir düğümün türü, başlığı, açıklaması ve üst düğümü. |
+| `kb <banka> show <kimlik> --full` | YAML başlığı dahil Markdown dosyasının tamamı. |
 | `kb <banka> depends-on <kimlik>` | Düğümün dayandıkları. |
 | `kb <banka> dependents <kimlik>` | Düğüme dayananlar, yani değişince etkilenenler. |
 | `kb <banka> children <kimlik>` | Klasör ağacında düğümün altındakiler. |
@@ -70,6 +71,18 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
 
 - **JSON:** Her komuta `--json` eklenebilir. `kb tools`, komutları MCP araç tanımı biçiminde verir.
 - **Sınır:** Bir sayı sınırına takılan komut kalanı bildirir; hepsini görmek için daha büyük bir sayı verilir.
+
+### Bir düğümün tamamını okuma
+
+`search` ile bulduğun kimliği `show` komutuna ver. Örneğin `notes` bankasındaki `clean-code/error-handling` düğümünü şu komutlarla okuyabilirsin.
+
+```bash
+kb notes show clean-code/error-handling               # Özet
+kb notes show clean-code/error-handling --full        # Dosyanın özgün metni
+kb notes show clean-code/error-handling --full --json # Özet ve tam metin
+```
+
+`--full --json` özet alanlarını korur ve tam metni `markdown` alanına ekler. Henüz yazılmamış bir ilişki hedefi için `status` değeri `not written yet` olur ve `markdown` alanı bulunmaz. Bankanın tanımadığı bir kimlik `not_found` hatası verir.
 
 ## Yapı
 

@@ -12,7 +12,7 @@ Run the commands exactly as written; only these exist.
 | `kb <bank> top [count] --json` | The nodes most others depend on (PageRank); 5 by default. A good start. |
 | `kb <bank> search "<text>" [count] --json` | Nodes whose title, description or page contains the text; 20 hits by default. Quote the text. |
 | `kb <bank> list [count] --json` | Nodes sorted by id; 20 by default. |
-| `kb <bank> show <id> --json` | One node: kind, title, description, parent. |
+| `kb <bank> show <id> [--full] --json` | A node's kind, title, description and parent. Add `--full` to include the entire Markdown page in `markdown`. |
 | `kb <bank> depends-on <id> --json` | What the node depends on. |
 | `kb <bank> dependents <id> --json` | What depends on the node: what a change to it affects. Direct ones only; repeat for further steps. |
 | `kb <bank> children <id> --json` | The nodes under it in the folder tree; for a folder ask its `<folder>/overview`. |
@@ -22,7 +22,7 @@ Run the commands exactly as written; only these exist.
 
 - **Arguments:** `<bank>` is a folder name in `~/.local/share/knowledge-bank/` (`ls` it); `<id>` is a page path in the bank without `.md`, as the other commands print it, and a folder's own node is `<folder>/overview`; `[count]` may be left out.
 - **Output:** a list comes as `{"items": [...], "omitted": n}`. Empty `items` means nothing matched; `omitted` above 0 means give a larger count to see the rest. An error goes to stderr as `{"error": {"code", "message", "hint"}}` with exit 1 (failure) or 2 (wrong command).
-- **Whole page:** `show` gives the summary; read `~/.local/share/knowledge-bank/<bank>/<id>.md` for the full text.
+- After a search, run `kb <bank> show <id> --full --json` to read the original Markdown including YAML front matter. Without `--json`, `--full` prints the file verbatim. An unwritten relation target returns `status: "not written yet"` and has no `markdown` field.
 - **Schemas:** `kb tools <command>` prints one command's full input and output schema, like an MCP tool definition.
 - **Writing:** pages are plain md, edited directly. Never edit `html/`.
 - **A project's software concerns:** before building or updating such a bank, read `rules.md` of the [clean-software-concerns](https://github.com/saadettinBerber/clean-software-concerns) repo in full; it sits next to the folder the `catalog` bank links to (`readlink -f ~/.local/share/knowledge-bank/catalog`). It sets the tree, the node types, what to leave out and the independent audit; the headings come from the `catalog` bank.

@@ -1,7 +1,7 @@
 use crate::launch::Query;
 use knowledge_code::stale::{Cause, Stale};
 use knowledge_core::{Graph, Relation};
-use knowledge_markdown::Bank;
+use knowledge_markdown::{Bank, Page};
 use serde_json::{Map, Value, json};
 use std::{error::Error, fmt};
 
@@ -43,8 +43,11 @@ pub enum Cell {
 /// A query's result as data, so it can be printed as text lines or as JSON.
 #[derive(Debug, PartialEq)]
 pub enum Answer {
-    /// One object, printed as `field: value` lines.
-    Record(Vec<(&'static str, Cell)>),
+    /// One node, printed as the original page when requested or as `field: value` lines.
+    Record {
+        fields: Vec<(&'static str, Cell)>,
+        markdown: Option<String>,
+    },
     /// A list, printed as one tab-separated line per row, cells in `fields` order.
     /// `omitted` counts the rows a count left out.
     Rows {
@@ -58,7 +61,11 @@ impl Answer {
     /// Plain lines, tab-separated where a line has several fields, so grep and cut can read them.
     pub fn text(&self) -> String {
         let lines: Vec<String> = match self {
-            Self::Record(fields) => fields
+            Self::Record {
+                markdown: Some(page),
+                ..
+            } => return page.clone(),
+            Self::Record { fields, .. } => fields
                 .iter()
                 .map(|(field, cell)| format!("{field}: {}", cell.text()))
                 .collect(),
@@ -75,7 +82,13 @@ impl Answer {
     /// A record as one object; rows as `{"items": [...], "omitted": n}`, so every answer is an object.
     pub fn json(&self) -> Value {
         match self {
-            Self::Record(fields) => object(fields.iter().map(|(field, cell)| (*field, cell))),
+            Self::Record { fields, markdown } => {
+                let mut record = object(fields.iter().map(|(field, cell)| (*field, cell)));
+                if let Some(page) = markdown {
+                    record["markdown"] = json!(page);
+                }
+                record
+            }
             Self::Rows {
                 fields,
                 rows,
@@ -92,7 +105,7 @@ impl Answer {
 
     pub fn omitted(&self) -> usize {
         match self {
-            Self::Record(_) => 0,
+            Self::Record { .. } => 0,
             Self::Rows { omitted, .. } => *omitted,
         }
     }
@@ -130,7 +143,8 @@ fn text(value: impl Into<String>) -> Cell {
 pub fn answer(bank: &Bank, query: &Query) -> Result<Answer, QueryError> {
     let graph = &bank.graph;
     let (fields, rows): (&'static [&'static str], Vec<Vec<Cell>>) = match query {
-        Query::Show(id) => return Ok(show(graph, known(graph, id)?)),
+        Query::Show(id) => return Ok(show(graph, known(graph, id)?, None)),
+        Query::ShowFull(id) => return Ok(show(graph, known(graph, id)?, bank.pages.get(id))),
         Query::Top(count) => return Ok(limited(TOP_FIELDS, top(bank), *count)),
         Query::Search(needle, count) => {
             return Ok(limited(SEARCH_FIELDS, search(bank, needle), *count));
@@ -215,9 +229,12 @@ fn known<'a>(graph: &Graph, id: &'a str) -> Result<&'a str, QueryError> {
     }
 }
 
-fn show(graph: &Graph, id: &str) -> Answer {
+fn show(graph: &Graph, id: &str, page: Option<&Page>) -> Answer {
     let Some(node) = graph.node(id) else {
-        return Answer::Record(vec![("id", text(id)), ("status", text("not written yet"))]);
+        return Answer::Record {
+            fields: vec![("id", text(id)), ("status", text("not written yet"))],
+            markdown: None,
+        };
     };
     let mut fields = vec![
         ("id", text(&node.id)),
@@ -230,7 +247,10 @@ fn show(graph: &Graph, id: &str) -> Answer {
     if let Some(parent) = &node.parent {
         fields.push(("parent", text(parent)));
     }
-    Answer::Record(fields)
+    Answer::Record {
+        fields,
+        markdown: page.map(Page::markdown),
+    }
 }
 
 /// Every node by rank, highest first; unwritten targets are ranked too.
@@ -299,7 +319,6 @@ fn relation(relation: &Relation, other: &str) -> Vec<Cell> {
 mod tests {
     use super::*;
     use knowledge_core::Node;
-    use knowledge_markdown::{Mapping, Page};
     use std::{collections::BTreeMap, path::PathBuf};
 
     const BOOK: &str = "clean-code/overview";
@@ -312,11 +331,7 @@ mod tests {
 
     fn reading_notes() -> Bank {
         let summary = "## Summary\n\nUse exceptions rather than return codes.\n";
-        let page = Page {
-            file: PathBuf::from(format!("{ERRORS}.md")),
-            front: Mapping::new(),
-            body: summary.into(),
-        };
+        let page = Page::parse(PathBuf::from(format!("{ERRORS}.md")), summary).expect("valid page");
         Bank {
             pages: BTreeMap::from([(ERRORS.to_string(), page)]),
             graph: reading_notes_graph(),
@@ -366,6 +381,22 @@ mod tests {
         let expected =
             format!("id: {ERRORS}\nkind: Chapter\ntitle: error-handling\nparent: {BOOK}\n");
         assert_eq!(out, Ok(expected));
+    }
+
+    #[test]
+    fn a_full_page_is_never_truncated_or_given_an_extra_newline() {
+        let mut bank = reading_notes();
+        let source = format!(
+            "---\ntype: Chapter # keep this comment\n---\n\n{}",
+            "İ".repeat(200)
+        );
+        let page = Page::parse(PathBuf::from(format!("{ERRORS}.md")), &source).expect("valid page");
+        bank.pages.insert(ERRORS.into(), page);
+
+        let full = super::answer(&bank, &Query::ShowFull(ERRORS.into())).expect("show answers");
+
+        assert_eq!(full.text(), source);
+        assert_eq!(full.omitted(), 0);
     }
 
     #[test]

@@ -11,7 +11,15 @@ pub const DEFAULT_LIST: usize = 20;
 pub const DEFAULT_SEARCH: usize = 20;
 pub const DEFAULT_STALE: usize = 20;
 const BANK_DESCRIPTION: &str = "Bank name: a folder (or symlink to one) under $XDG_DATA_HOME/knowledge-bank, by default ~/.local/share/knowledge-bank.";
-const SHOW_FIELDS: &[&str] = &["id", "kind", "title", "description", "parent", "status"];
+const SHOW_FIELDS: &[&str] = &[
+    "id",
+    "kind",
+    "title",
+    "description",
+    "parent",
+    "status",
+    "markdown",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
@@ -21,6 +29,8 @@ pub enum Input {
     Count { default: usize },
     /// Free text in one argument; quoted on the command line when it has spaces.
     Text,
+    /// An optional literal switch, passed verbatim in the command template.
+    Flag(&'static str),
 }
 
 #[derive(Debug, PartialEq)]
@@ -33,7 +43,7 @@ pub struct Argument {
 
 #[derive(Debug, PartialEq)]
 pub enum Output {
-    /// One object (`field: value` lines in text).
+    /// A node summary, optionally accompanied by its original Markdown.
     Record,
     /// A list of objects with these fields (tab-separated lines in text).
     Rows(&'static [&'static str]),
@@ -106,8 +116,16 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "show",
-        description: "One node: its kind, title, description and parent. An unwritten relation target shows status \"not written yet\".",
-        arguments: &[ID],
+        description: "Show a node's kind, title, description and parent. With --full, JSON also includes the original Markdown in `markdown`. An unwritten target has status \"not written yet\" and no Markdown.",
+        arguments: &[
+            ID,
+            Argument {
+                name: "full",
+                description: "Pass --full to read the whole page including YAML front matter. Omit for a summary.",
+                input: Input::Flag("--full"),
+                required: false,
+            },
+        ],
         output: Output::Record,
     },
     Tool {
@@ -166,7 +184,7 @@ pub fn tool(name: &str) -> Option<&'static Tool> {
 }
 
 impl Tool {
-    /// `top [count]`, `show <id>`, `search "<text>" [count]`: how the command is written after
+    /// `top [count]`, `show <id> [--full]`, `search "<text>" [count]`: how the command is written after
     /// the bank; text is quoted because it must stay one argument.
     pub fn signature(&self) -> String {
         self.arguments
@@ -175,6 +193,7 @@ impl Tool {
                 match (argument.required, argument.input) {
                     (true, Input::Text) => format!("{line} \"<{}>\"", argument.name),
                     (true, _) => format!("{line} <{}>", argument.name),
+                    (false, Input::Flag(flag)) => format!("{line} [{flag}]"),
                     (false, _) => format!("{line} [{}]", argument.name),
                 }
             })
@@ -204,6 +223,7 @@ impl Tool {
                     json!({"type": "integer", "minimum": 1, "default": default})
                 }
                 Input::Text => json!({"type": "string", "minLength": 1}),
+                Input::Flag(flag) => json!({"type": "string", "const": flag}),
             };
             schema["description"] = json!(argument.description);
             properties.insert(argument.name.into(), schema);
@@ -225,8 +245,7 @@ impl Tool {
         })
     }
 
-    /// The argument values after the command, checked against the table: one word per
-    /// argument, and a text argument must not be blank.
+    /// Validate the words and return them in table order, even when a flag precedes the id.
     pub fn values(&self, words: &[&str]) -> Result<Vec<String>, String> {
         let blank_text = self
             .arguments
@@ -241,10 +260,20 @@ impl Tool {
             .iter()
             .filter(|argument| argument.required)
             .count();
+        let usage = || format!("expected: kb <bank> {}", self.signature());
         if words.len() < required || words.len() > self.arguments.len() {
-            return Err(format!("expected: kb <bank> {}", self.signature()));
+            return Err(usage());
         }
-        Ok(words.iter().map(|word| word.to_string()).collect())
+        let values = words.iter().map(|word| word.to_string());
+        if let Some(Input::Flag(flag)) = self.arguments.last().map(|arg| arg.input) {
+            let (mut positional, flags): (Vec<_>, Vec<_>) = values.partition(|word| word != flag);
+            if positional.len() != required {
+                return Err(usage());
+            }
+            positional.extend(flags);
+            return Ok(positional);
+        }
+        Ok(values.collect())
     }
 }
 

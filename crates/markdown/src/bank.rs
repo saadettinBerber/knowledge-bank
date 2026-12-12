@@ -15,7 +15,28 @@ const OVERVIEW: &str = "overview";
 pub struct Page {
     pub file: PathBuf,
     pub front: Mapping,
+    /// Original YAML with its delimiters, preserving comments, quoting and whitespace.
+    front_source: String,
     pub body: String,
+}
+
+impl Page {
+    /// Parse the front matter while retaining its exact spelling for full-page queries.
+    pub fn parse(file: PathBuf, source: &str) -> Result<Self, FrontMatterError> {
+        let (front, body) = split_front_matter(source)?;
+        let front_source = source[..source.len() - body.len()].to_owned();
+        Ok(Self {
+            file,
+            front,
+            front_source,
+            body: body.into(),
+        })
+    }
+
+    /// The complete Markdown as read from the bank.
+    pub fn markdown(&self) -> String {
+        format!("{}{}", self.front_source, self.body)
+    }
 }
 
 /// Every page keyed by id, the graph of the typed pages, and the link text of each relation target.
@@ -158,10 +179,7 @@ fn page(root: &Path, file: PathBuf) -> Result<Page, ReadError> {
         path: path.clone(),
         error,
     })?;
-    let (front, body) =
-        split_front_matter(&text).map_err(|error| ReadError::FrontMatter { path, error })?;
-    let body = body.into();
-    Ok(Page { file, front, body })
+    Page::parse(file, &text).map_err(|error| ReadError::FrontMatter { path, error })
 }
 
 // shortcut: a non-text value (a number, a list) reads as absent, upgrade if a bank ever needs it

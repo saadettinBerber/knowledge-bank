@@ -37,6 +37,7 @@ impl Error for LaunchError {}
 #[derive(Debug, PartialEq)]
 pub enum Query {
     Show(String),
+    ShowFull(String),
     DependsOn(String),
     Dependents(String),
     Children(String),
@@ -150,6 +151,7 @@ fn action(command: &str, values: Vec<String>) -> Result<Action, LaunchError> {
         "missing" => Query::Missing,
         "top" => Query::Top(count(value.as_deref(), DEFAULT_TOP)?),
         "search" => Query::Search(id(), count(values.next().as_deref(), DEFAULT_SEARCH)?),
+        "show" if values.next().is_some() => Query::ShowFull(id()),
         "show" => Query::Show(id()),
         "depends-on" => Query::DependsOn(id()),
         "dependents" => Query::Dependents(id()),
@@ -317,6 +319,7 @@ mod tests {
                 Input::Id => "a/overview",
                 Input::Count { .. } => "3",
                 Input::Text => "word",
+                Input::Flag(flag) => flag,
             }));
             assert!(launch(&words).is_ok(), "{} does not parse", tool.name);
         }
