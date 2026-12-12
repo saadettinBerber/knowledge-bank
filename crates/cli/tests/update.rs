@@ -1,7 +1,13 @@
 //! Run the installed command shape with a local stand-in for GitHub.
 #![cfg(unix)]
 
-use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    process::Command,
+    time::{Duration, SystemTime},
+};
 use tempfile::TempDir;
 
 fn isolated_command(home: &Path, response: &str) -> Command {
@@ -44,6 +50,11 @@ fn a_newer_main_warns_on_stderr_and_reuses_the_check_across_commands() {
     let node: serde_json::Value = serde_json::from_slice(&result.stdout).expect("unchanged JSON");
     assert_eq!(node["title"], "Clean Code");
     let warning = String::from_utf8_lossy(&result.stderr);
+    if env!("KB_BUILD_COMMIT").is_empty() {
+        assert!(warning.is_empty());
+        assert!(!home.path().join("requests").exists());
+        return;
+    }
     assert!(warning.contains("update available"), "{warning}");
     assert!(warning.contains("cargo install"), "{warning}");
 
@@ -63,7 +74,7 @@ fn a_newer_main_warns_on_stderr_and_reuses_the_check_across_commands() {
     assert!(
         requests.contains("https://api.github.com/repos/saadettinBerber/knowledge-bank/compare/")
     );
-    assert!(requests.contains("...main"));
+    assert!(requests.contains(&format!("/{}...main", env!("KB_BUILD_COMMIT"))));
     assert!(!requests.contains("books"));
 }
 
@@ -84,8 +95,63 @@ fn only_a_successful_ahead_comparison_warns() {
             .expect("tools show");
         assert!(result.status.success());
         assert!(result.stderr.is_empty(), "{response}, exit {exit}");
-        assert!(home.path().join("requests").exists());
+        assert_eq!(
+            home.path().join("requests").exists(),
+            !env!("KB_BUILD_COMMIT").is_empty()
+        );
     }
+}
+
+#[test]
+fn an_offline_check_is_cached_but_retried_after_an_hour() {
+    if env!("KB_BUILD_COMMIT").is_empty() {
+        return;
+    }
+    let home = TempDir::new().expect("isolated home");
+    let mut kb = isolated_command(home.path(), r#"{"status":"ahead"}"#);
+    kb.args(["tools", "show"]);
+
+    let offline = kb.env("CURL_EXIT", "28").output().expect("offline");
+    assert!(offline.status.success());
+    assert!(offline.stderr.is_empty());
+    let cached = kb.env_remove("CURL_EXIT").output().expect("cached");
+    assert!(cached.status.success());
+    assert!(cached.stderr.is_empty());
+
+    let cache = home
+        .path()
+        .join("cache/knowledge-bank")
+        .join(format!("update-{}", env!("KB_BUILD_COMMIT")));
+    fs::File::open(cache)
+        .expect("cached result")
+        .set_modified(SystemTime::now() - Duration::from_secs(3601))
+        .expect("expire check");
+    let refreshed = kb.output().expect("retry");
+    assert!(refreshed.status.success());
+    assert!(String::from_utf8_lossy(&refreshed.stderr).contains("update available"));
+}
+
+#[test]
+fn a_missing_curl_or_unusable_cache_does_not_interrupt_a_query() {
+    let home = TempDir::new().expect("isolated home");
+    let mut command = isolated_command(home.path(), r#"{"status":"ahead"}"#);
+    command.args(["books", "show", "clean-code/overview"]);
+    let blocked = command
+        .env("XDG_CACHE_HOME", home.path().join("curl"))
+        .output()
+        .expect("cannot create cache under a file");
+    assert!(blocked.status.success());
+    assert!(blocked.stderr.is_empty());
+    assert!(!home.path().join("requests").exists());
+
+    let no_curl = command
+        .env_remove("XDG_CACHE_HOME")
+        .env("PATH", home.path().join("empty"))
+        .output()
+        .expect("no curl in PATH");
+    assert!(no_curl.status.success());
+    assert!(no_curl.stderr.is_empty());
+    assert_eq!(no_curl.stdout, blocked.stdout);
 }
 
 #[test]

@@ -54,6 +54,7 @@ pub fn repo_with(repo: &Path, files: &[&str]) {
 pub fn kb(data_home: &Path, arguments: &[&str]) -> (String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_kb"))
         .args(arguments)
+        .env("KB_NO_UPDATE_CHECK", "1")
         .env("XDG_DATA_HOME", data_home)
         .output()
         .expect("kb runs");

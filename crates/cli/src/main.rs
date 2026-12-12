@@ -1,3 +1,5 @@
+mod update;
+
 use knowledge_cli::{
     launch::{
         Action, AnswerFormat, Command, Launch, LaunchError, Query, bank_dir, requested_format,
@@ -85,7 +87,10 @@ fn main() -> ExitCode {
 
 fn write_stdout(output: String) -> ExitCode {
     match io::stdout().write_all(output.as_bytes()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => {
+            update::notify();
+            ExitCode::SUCCESS
+        }
         Err(_) => ExitCode::from(FAILURE_EXIT),
     }
 }

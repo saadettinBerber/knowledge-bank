@@ -10,6 +10,7 @@ fn kb(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_kb"))
         .args(arguments)
         .current_dir("/")
+        .env("KB_NO_UPDATE_CHECK", "1")
         .env("XDG_DATA_HOME", data_home)
         .output()
         .expect("kb runs")
@@ -138,6 +139,7 @@ fn json_output_is_one_object_an_agent_can_parse() {
 fn tools_describes_every_command_without_a_bank() {
     let output = Command::new(env!("CARGO_BIN_EXE_kb"))
         .args(["tools"])
+        .env("KB_NO_UPDATE_CHECK", "1")
         .env_remove("XDG_DATA_HOME")
         .env_remove("HOME")
         .output()

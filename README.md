@@ -35,6 +35,21 @@ Gerekenler: Rust 1.88 ya da üstü ve `git`. HTML üreten `render` komutu için 
    ln -s "$PWD/skills/kb" ~/.agents/skills/kb   # Codex
    ```
 
+### Güncelleme uyarısı
+
+Git deposundan kurulan `kb`, başarılı bir komuttan sonra derlendiği commit'i GitHub'daki `main` dalıyla karşılaştırır. `main` ilerideyse güncelleyene kadar her başarılı komutta `stderr` üzerinden uyarı verir. Yalnızca belge değişiklikleri de uyarıyı tetikleyebilir. `--json` dahil komutun standart çıktısı ve çıkış kodu değişmez.
+
+Güncellemek için `knowledge-bank` deposunun `main` dalında çalıştırın.
+
+```bash
+git pull --ff-only
+cargo install --path crates/cli --locked --force
+```
+
+Kontrol için `curl` gerekir. GitHub'a yalnızca aracın commit kimliğiyle karşılaştırma isteği gider. Banka adı, sorgu ve sayfa içeriği gönderilmez. İstek en fazla iki saniye bekler. Başarısız denemeler dahil sonuçlar bir saat boyunca `$XDG_CACHE_HOME/knowledge-bank` altında saklanır. Varsayılan konum `~/.cache/knowledge-bank` dizinidir. Çevrimdışıyken veya derlemenin commit kimliği bilinmiyorsa araç çalışmaya devam eder.
+
+Kontrolü ve uyarıları kapatmak için `KB_NO_UPDATE_CHECK=1` ayarlayın. Örneğin `KB_NO_UPDATE_CHECK=1 kb notes top` yalnızca o çağrıda kontrolü kapatır.
+
 ## Banka biçimi
 
 - **Düğüm:** Frontmatter'ında `type` olan her md dosyası. Kimliği, bankaya göre yolunun `.md`'siz hâlidir: `clean-code/error-handling`.
