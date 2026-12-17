@@ -11,7 +11,7 @@ use serde_yaml_ng::Value;
 use std::{error::Error, fmt};
 pub use trust::{Trust, trust};
 
-const FENCE: &str = "---\n";
+const FENCE: &str = "---";
 
 #[derive(Debug, PartialEq)]
 pub enum FrontMatterError {
@@ -33,16 +33,13 @@ impl fmt::Display for FrontMatterError {
 impl Error for FrontMatterError {}
 
 /// A text without a leading `---` line has no front matter and is all body.
+///
+/// Lines may end in `\n` or `\r\n`, as Git checks Markdown out on Windows.
 pub fn split_front_matter(text: &str) -> Result<(Mapping, &str), FrontMatterError> {
-    let Some(rest) = text.strip_prefix(FENCE) else {
+    let Some(rest) = after_fence(text) else {
         return Ok((Mapping::new(), text));
     };
-    let (head, body) = if let Some(body) = rest.strip_prefix(FENCE) {
-        ("", body)
-    } else {
-        let end = rest.find("\n---\n").ok_or(FrontMatterError::Unclosed)?;
-        (&rest[..=end], &rest[end + 1 + FENCE.len()..])
-    };
+    let (head, body) = at_closing_fence(rest).ok_or(FrontMatterError::Unclosed)?;
     let value: Value = serde_yaml_ng::from_str(head)
         .map_err(|error| FrontMatterError::Invalid(error.to_string()))?;
     match value {
@@ -51,6 +48,23 @@ pub fn split_front_matter(text: &str) -> Result<(Mapping, &str), FrontMatterErro
         _ => Err(FrontMatterError::Invalid(
             "expected key: value pairs".into(),
         )),
+    }
+}
+
+/// The text after a leading `---` line, if it starts with one.
+fn after_fence(text: &str) -> Option<&str> {
+    let rest = text.strip_prefix(FENCE)?;
+    rest.strip_prefix('\n').or_else(|| rest.strip_prefix("\r\n"))
+}
+
+/// The YAML before the first `---` line and the body after it.
+fn at_closing_fence(rest: &str) -> Option<(&str, &str)> {
+    let mut line = 0;
+    loop {
+        if let Some(body) = after_fence(&rest[line..]) {
+            return Some((&rest[..line], body));
+        }
+        line += rest[line..].find('\n')? + 1;
     }
 }
 
@@ -70,6 +84,20 @@ mod tests {
         assert_eq!(text(&front, "type").as_deref(), Some("Chapter"));
         assert_eq!(text(&front, "title").as_deref(), Some("Errors"));
         assert_eq!(body, "\n## Body\n");
+    }
+
+    #[test]
+    fn front_matter_with_windows_line_endings_is_split_from_body() {
+        let (front, body) = split_front_matter(
+            "---\r\ntype: Chapter\r\ntitle: \"Errors\"\r\n---\r\n\r\n## Body\r\n",
+        )
+        .expect("valid page");
+        assert_eq!(text(&front, "type").as_deref(), Some("Chapter"));
+        assert_eq!(text(&front, "title").as_deref(), Some("Errors"));
+        assert_eq!(body, "\r\n## Body\r\n");
+        let (front, body) = split_front_matter("---\r\n---\r\nbody").expect("valid page");
+        assert!(front.is_empty());
+        assert_eq!(body, "body");
     }
 
     #[test]
