@@ -1,23 +1,24 @@
-use serde_json::{Value, json};
-use std::{
-    path::Path,
-    process::{Command, Output},
-};
+mod common;
 
-/// Runs `kb` from `/`, with the fixture folder as the XDG data home.
+use serde_json::{Value, json};
+use std::process::{Command, Output};
+
+/// Runs `kb` from `/`, with the `books` fixture in the XDG data home.
 fn kb(arguments: &[&str]) -> Output {
-    let data_home = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let data_home = tempfile::tempdir().expect("temp dir");
+    common::books_bank(data_home.path());
     Command::new(env!("CARGO_BIN_EXE_kb"))
         .args(arguments)
         .current_dir("/")
         .env("KB_NO_UPDATE_CHECK", "1")
-        .env("XDG_DATA_HOME", data_home)
+        .env("XDG_DATA_HOME", data_home.path())
         .output()
         .expect("kb runs")
 }
 
 const CHAPTER: &str = "clean-code/error-handling";
-const MARKDOWN: &str = include_str!("fixtures/knowledge-bank/books/clean-code/error-handling.md");
+const MARKDOWN: &str =
+    include_str!("../../markdown/tests/fixtures/books/clean-code/error-handling.md");
 
 fn kb_json(arguments: &[&str]) -> Value {
     let output = kb(arguments);
