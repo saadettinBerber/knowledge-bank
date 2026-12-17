@@ -8,6 +8,7 @@ use knowledge_render::{
     rank::Ranking,
 };
 use serde_json::{Value, json};
+use std::path::MAIN_SEPARATOR;
 
 const TEMPLATE: &str = include_str!("graph-template.html");
 const DEFAULT_TITLE: &str = "Kaygı grafiği";
@@ -48,7 +49,9 @@ fn node(bank: &Bank, ranking: &Ranking, id: &str) -> Value {
         "place": ranking.place(id),
         "size": size(ranking, id),
         "subsystem": if parts.len() > 1 { parts[0] } else { ROOT_SUBSYSTEM },
-        "file": page.map_or(String::new(), |page| page.file.to_string_lossy().into()),
+        "file": page.map_or(String::new(), |page| {
+            page.file.to_string_lossy().replace(MAIN_SEPARATOR, "/")
+        }),
         "page": page.map_or(String::new(), |_| format!("{id}.html")),
         "paths": front.get("x-paths").map_or(json!([]), yaml_to_json),
         "html": page.map_or(String::new(), |page: &Page| panel_html(id, &page.body)),

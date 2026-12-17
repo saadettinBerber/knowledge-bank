@@ -8,6 +8,7 @@ use knowledge_render::{
     rank::Ranking,
 };
 use serde_json::{Value, json};
+use std::path::MAIN_SEPARATOR;
 
 const TEMPLATE: &str = include_str!("graph-template.html");
 const DEFAULT_TITLE: &str = "İlke grafiği";
@@ -49,7 +50,7 @@ fn node(bank: &Bank, ranking: &Ranking, id: &str) -> Value {
         "source": raw(front, "x-book"),
         "place": ranking.place(id),
         "size": size(ranking, id),
-        "file": page.file.to_string_lossy(),
+        "file": page.file.to_string_lossy().replace(MAIN_SEPARATOR, "/"),
         "page": format!("{id}.html"),
         "html": panel_html(id, &page.body),
         "parent": bank.tree_parent(id).unwrap_or_default(),
