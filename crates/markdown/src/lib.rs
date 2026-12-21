@@ -11,8 +11,6 @@ use serde_yaml_ng::Value;
 use std::{error::Error, fmt};
 pub use trust::{Trust, trust};
 
-const FENCE: &str = "---\n";
-
 #[derive(Debug, PartialEq)]
 pub enum FrontMatterError {
     Unclosed,
@@ -34,15 +32,11 @@ impl Error for FrontMatterError {}
 
 /// A text without a leading `---` line has no front matter and is all body.
 pub fn split_front_matter(text: &str) -> Result<(Mapping, &str), FrontMatterError> {
-    let Some(rest) = text.strip_prefix(FENCE) else {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let Some(rest) = strip_opening_fence(text) else {
         return Ok((Mapping::new(), text));
     };
-    let (head, body) = if let Some(body) = rest.strip_prefix(FENCE) {
-        ("", body)
-    } else {
-        let end = rest.find("\n---\n").ok_or(FrontMatterError::Unclosed)?;
-        (&rest[..=end], &rest[end + 1 + FENCE.len()..])
-    };
+    let (head, body) = find_closing_fence(rest).ok_or(FrontMatterError::Unclosed)?;
     let value: Value = serde_yaml_ng::from_str(head)
         .map_err(|error| FrontMatterError::Invalid(error.to_string()))?;
     match value {
@@ -52,6 +46,24 @@ pub fn split_front_matter(text: &str) -> Result<(Mapping, &str), FrontMatterErro
             "expected key: value pairs".into(),
         )),
     }
+}
+
+fn strip_opening_fence(text: &str) -> Option<&str> {
+    text.strip_prefix("---\r\n")
+        .or_else(|| text.strip_prefix("---\n"))
+}
+
+fn find_closing_fence(rest: &str) -> Option<(&str, &str)> {
+    let mut offset = 0;
+    for line in rest.split_inclusive('\n') {
+        let stripped = line.strip_suffix('\n').unwrap_or(line);
+        let stripped = stripped.strip_suffix('\r').unwrap_or(stripped);
+        if stripped == "---" {
+            return Some((&rest[..offset], &rest[offset + line.len()..]));
+        }
+        offset += line.len();
+    }
+    None
 }
 
 #[cfg(test)]
@@ -100,5 +112,32 @@ mod tests {
             split_front_matter("---\n- a\n---\n"),
             Err(FrontMatterError::Invalid(_))
         ));
+    }
+
+    #[test]
+    fn front_matter_is_split_with_crlf_line_endings() {
+        let (front, body) =
+            split_front_matter("---\r\ntype: Konu\r\ntitle: \"Demeter\"\r\n---\r\n\r\n## Body\r\n")
+                .expect("valid CRLF page");
+        assert_eq!(text(&front, "type").as_deref(), Some("Konu"));
+        assert_eq!(text(&front, "title").as_deref(), Some("Demeter"));
+        assert_eq!(body, "\r\n## Body\r\n");
+    }
+
+    #[test]
+    fn front_matter_with_utf8_bom_and_crlf_is_split() {
+        let (front, body) =
+            split_front_matter("\u{feff}---\r\ntype: İlke\r\n---\r\nİçerik\r\n")
+                .expect("valid BOM + CRLF page");
+        assert_eq!(text(&front, "type").as_deref(), Some("İlke"));
+        assert_eq!(body, "İçerik\r\n");
+    }
+
+    #[test]
+    fn closing_fence_at_end_of_file_is_accepted() {
+        let (front, body) = split_front_matter("---\r\ntype: Konu\r\n---")
+            .expect("valid EOF closing fence");
+        assert_eq!(text(&front, "type").as_deref(), Some("Konu"));
+        assert_eq!(body, "");
     }
 }
