@@ -31,6 +31,8 @@ impl fmt::Display for FrontMatterError {
 impl Error for FrontMatterError {}
 
 /// A text without a leading `---` line has no front matter and is all body.
+///
+/// Lines may end in `\n` or `\r\n`, as Git checks Markdown out on Windows.
 pub fn split_front_matter(text: &str) -> Result<(Mapping, &str), FrontMatterError> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let Some(rest) = strip_opening_fence(text) else {
@@ -94,6 +96,9 @@ mod tests {
     #[test]
     fn empty_front_matter_is_an_empty_mapping() {
         let (front, body) = split_front_matter("---\n---\nbody").expect("valid page");
+        assert!(front.is_empty());
+        assert_eq!(body, "body");
+        let (front, body) = split_front_matter("---\r\n---\r\nbody").expect("valid CRLF page");
         assert!(front.is_empty());
         assert_eq!(body, "body");
     }

@@ -1,6 +1,8 @@
 //! Run the installed command shape with a local stand-in for GitHub.
 #![cfg(unix)]
 
+mod common;
+
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
@@ -22,15 +24,14 @@ exit "${CURL_EXIT:-0}"
     )
     .expect("write fake curl");
     fs::set_permissions(curl, fs::Permissions::from_mode(0o700)).expect("make curl executable");
+    let data_home = home.join("data");
+    common::books_bank(&data_home);
     let mut command = Command::new(env!("CARGO_BIN_EXE_kb"));
     command
         .env("HOME", home)
         .env("PATH", home)
         .env("XDG_CACHE_HOME", home.join("cache"))
-        .env(
-            "XDG_DATA_HOME",
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"),
-        )
+        .env("XDG_DATA_HOME", data_home)
         .env_remove("KB_NO_UPDATE_CHECK")
         .env_remove("CURL_EXIT")
         .env("RESPONSE", response);
@@ -65,7 +66,7 @@ fn a_newer_main_warns_on_stderr_and_reuses_the_check_across_commands() {
     assert!(cached.status.success());
     assert_eq!(
         cached.stdout,
-        include_bytes!("fixtures/knowledge-bank/books/clean-code/overview.md")
+        include_bytes!("../../markdown/tests/fixtures/books/clean-code/overview.md")
     );
     assert_eq!(cached.stderr, result.stderr);
     let requests = fs::read_to_string(home.path().join("requests")).expect("logged requests");

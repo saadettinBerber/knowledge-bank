@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
     fmt, fs, io,
-    path::{Path, PathBuf},
+    path::{MAIN_SEPARATOR, Path, PathBuf},
 };
 
 const OUTPUT_FOLDER: &str = "html";
@@ -165,12 +165,19 @@ fn collect(
         if kind.is_dir() {
             collect(root, &relative, pages)?;
         } else if kind.is_file()
-            && let Some(id) = relative.to_string_lossy().strip_suffix(".md")
+            && let Some(id) = page_id(&relative)
         {
-            pages.insert(id.into(), page(root, relative.clone())?);
+            pages.insert(id, page(root, relative.clone())?);
         }
     }
     Ok(())
+}
+
+/// A Markdown file's path without `.md`, with `/` between folders on every platform, since
+/// relations, parents and overviews all split ids on `/`.
+fn page_id(relative: &Path) -> Option<NodeId> {
+    let path = relative.to_string_lossy().replace(MAIN_SEPARATOR, "/");
+    path.strip_suffix(".md").map(Into::into)
 }
 
 fn page(root: &Path, file: PathBuf) -> Result<Page, ReadError> {
@@ -251,5 +258,20 @@ mod tests {
         assert_eq!(tree_parent("top").as_deref(), Some("overview"));
         assert_eq!(tree_parent("overview"), None);
         assert_eq!(tree_parent("c/leaf"), None);
+    }
+
+    #[test]
+    fn a_nested_page_id_has_slashes_between_folders_on_every_platform() {
+        let file = Path::new("top").join("deep").join("leaf.md");
+        let id = page_id(&file).expect("a Markdown file is a page");
+        assert_eq!(id, "top/deep/leaf");
+        let concepts = BTreeSet::from(["top/deep/overview"]);
+        assert_eq!(
+            tree_parent(&id, |parent| concepts.contains(parent)).as_deref(),
+            Some("top/deep/overview")
+        );
+        let links = relations(&id, "## İlişkiler\n- **cites:** [Leaf](../note.md)\n");
+        assert_eq!(links[0].relation.to, "top/note");
+        assert_eq!(page_id(Path::new("notes.txt")), None);
     }
 }

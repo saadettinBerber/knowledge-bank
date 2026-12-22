@@ -1,3 +1,6 @@
+// Each test file uses only some of these helpers.
+#![allow(dead_code)]
+
 use std::{fs, path::Path, process::Command};
 
 /// git without the machine's own settings, so the test runs the same everywhere.
@@ -40,6 +43,12 @@ pub fn copy(from: &Path, to: &Path) {
             fs::copy(entry.path(), target).expect("copy file");
         }
     }
+}
+
+/// Puts a copy of the markdown crate's `books` fixture into `data_home` as the `books` bank.
+pub fn books_bank(data_home: &Path) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../markdown/tests/fixtures/books");
+    copy(&fixture, &data_home.join("knowledge-bank/books"));
 }
 
 pub fn repo_with(repo: &Path, files: &[&str]) {
